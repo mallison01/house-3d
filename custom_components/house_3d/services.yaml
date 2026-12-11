@@ -1,0 +1,33 @@
+alert:
+  fields:
+    id:
+      required: true
+      example: water_heater
+      selector: {text: {}}
+    title:
+      example: Water Heater Leak
+      selector: {text: {}}
+    message:
+      example: Water detected at the water heater
+      selector: {text: {multiline: true}}
+    severity:
+      default: info
+      selector:
+        select:
+          options: [info, warning, critical]
+    where:
+      default: [banner, popup]
+      selector:
+        select:
+          multiple: true
+          options: [banner, popup, sound]
+    camera:
+      example: camera.front_doorbell
+      selector:
+        entity: {domain: camera}
+    auto_close_sec:
+      default: 0
+      selector: {number: {min: 0, max: 3600, unit_of_measurement: s}}
+    clear:
+      default: false
+      selector: {boolean: {}}

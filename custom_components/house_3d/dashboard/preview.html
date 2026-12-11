@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kitchen, Dining and Living Preview</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; background: radial-gradient(circle at 40% 40%, #1b212c, #0b0d11 75%); color: #e8eaf0; font: 14px system-ui, sans-serif; }
+  #stage { flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; position: relative; }
+  #wrap { position: relative; }
+  canvas { width: 100%; height: 100%; display: block; }
+  .spot { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 1px solid #fff5; background: #0007;
+          display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 14px; filter: grayscale(1); opacity: .75; padding: 0; }
+  .spot.on { filter: grayscale(1) brightness(1.15); opacity: 1; background: #dcebffd0; border-color: #fff; }
+  #over { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #over .blade { fill: #3a3f4a; stroke: #cfd6e4; stroke-width: 2; opacity: .55; }
+  #over .hit { fill: transparent; pointer-events: all; cursor: pointer; }
+  #over .swing { fill: #e9e6df; stroke: #ff922b; stroke-width: 4; }
+  #over .opening { fill: #8fc4e8; stroke: #ff922b; stroke-width: 3; }
+  #over .flap { fill: #cfd6e4; stroke: #ff7a00; stroke-width: 8; }
+  .chip.run { background: #14314de6; border-color: #4dabf7; }
+  .chip.done { background: #17402ae6; border-color: #3fae6b; }
+  .chip.bad { background: #5a1d1de6; border-color: #ff8787; }
+  #over .hub { fill: #2a2e36; stroke: #cfd6e4; stroke-width: 2; }
+  #over .ring { fill: #58b4ff22; stroke: #8fd0ff; stroke-width: 4; animation: pulse 1.4s ease-out infinite; transform-origin: center; transform-box: fill-box; }
+  @keyframes pulse { from { transform: scale(.35); opacity: 1; } to { transform: scale(1.25); opacity: 0; } }
+  .chip { position: absolute; transform: translate(-50%, -50%); padding: 2px 8px; border-radius: 12px; background: #000b; border: 1px solid #fff4;
+          font-size: 12px; white-space: nowrap; pointer-events: none; }
+  .chip.alert { background: #b4531ae6; border-color: #ffc08a; }
+  .chip.wet { background: #c22626; border-color: #ff9a9a; animation: blink 1s infinite alternate; }
+  @keyframes blink { to { opacity: .45; } }
+  #fancard { position: absolute; transform: translate(-50%, calc(-100% - 48px)); z-index: 5; display: flex; flex-direction: column; gap: 6px;
+             padding: 10px; border-radius: 12px; background: #171b22f2; border: 1px solid #4a5262; box-shadow: 0 8px 24px #000a; }
+  #fancard[hidden] { display: none; }
+  #fancard div { display: flex; gap: 4px; }
+  aside { width: 300px; flex: none; overflow: auto; padding: 12px; background: #171b22e6; border-left: 1px solid #2b303a; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #8c95a8; margin: 16px 0 6px; }
+  h2:first-child { margin-top: 0; }
+  button { font: inherit; color: inherit; background: #262b34; border: 1px solid #3a414e; border-radius: 8px; padding: 7px 10px; cursor: pointer; }
+  button.on { background: #dce8fb; border-color: #fff; color: #111; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+  .row { display: grid; grid-template-columns: 1fr 34px; gap: 4px 8px; margin-bottom: 8px; align-items: center; }
+  .row button { text-align: left; }
+  .row input[type=range] { grid-column: 1 / -1; width: 100%; margin: 0; }
+  input[type=color] { width: 34px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; }
+  label.shade { display: block; margin-bottom: 8px; }
+  label.shade input { width: 100%; }
+  #day { width: 100%; }
+  #msg { position: absolute; top: 12px; left: 12px; color: #aab; }
+  @media (max-aspect-ratio: 1/1) { .spot { width: 22px; height: 22px; margin: -11px 0 0 -11px; font-size: 11px; } body { flex-direction: column; } #stage { flex: none; height: 52vh; } aside { width: 100%; flex: 1; border-left: 0; border-top: 1px solid #2b303a; } }
+</style>
+<script>for (const s of ["tablet", "phone"]) { const v = new URLSearchParams(location.search).get("v"); document.write(`<link rel="stylesheet" href="${s}.css${v ? "?v=" + v : ""}">`); }</script>
+</head>
+<body>
+<div id="stage"><div id="wrap"><canvas id="c"></canvas></div><div id="msg">Loading…</div></div>
+<aside>
+  <h2>Scenes</h2>
+  <div class="buttons" id="scenes"></div>
+  <h2>Outside Light</h2>
+  <input id="day" type="range" min="0" max="100" value="0" aria-label="Night to day">
+  <div style="display:flex;justify-content:space-between;color:#8c95a8"><span>Night</span><span>Day</span></div>
+  <h2>Lights</h2>
+  <div id="lights"></div>
+  <h2>Ceiling Fan</h2>
+  <div class="buttons" id="fan"></div>
+  <h2>Sensors</h2>
+  <div class="buttons"><button id="all">Show All</button><button id="motion">Test Motion</button><button id="door">Test Back Door</button><button id="leak">Test Leak</button></div>
+  <div id="note" style="color:#8c95a8;margin-top:6px"></div>
+  <h2>Shades</h2>
+  <div class="buttons"><button id="up">All Open</button><button id="half">All Half</button><button id="down">All Closed</button></div>
+  <div id="shades" style="margin-top:8px"></div>
+</aside>
+<script>
+// scripts load in this order; inside Home Assistant they carry ?v= so a new version is never served from the browser cache
+const V = new URLSearchParams(location.search).get('v');
+for (const s of ["ha", "config", "icons", "ui", "controls", "picker", "edit", "map", "charts", "weather", "calendar", "energy", "smoker", "roomside", "sidebar", "outside", "auth", "model", "parity", "occlude3d", "props3d", "walk3d", "view3d", "widgets", "house", "pages", "alerts", "backup", "setup", "tablet"]) document.write(`<script src="${s}.js${V ? '?v=' + V : ''}"><\/script>`);
+</script>
+<script>
+const $ = s => document.querySelector(s);
+const COLORABLE = ['cabinet', 'cans', 'lamp_left', 'lamp_right', 'tv_bars', 'tv_back'];
+// every light is daylight white unless Home Assistant (or the color swatch) says otherwise
+const DAYLIGHT = '#f4f8ff';
+let NIGHT = 1.5;
+// how strongly each rendered light is added (the floors are dark, so most need a lift)
+const GAIN = {fan: 4.5, dining: 6.5, cans: 5.5, lamp_left: 3.5, lamp_right: 3.5, tv_back: 1.6, cabinet: 2};
+// dining and living room lights keep more of their strength against daylight
+const DAY_FADE = {fan: 0.45, dining: 0.45, cans: 0.45, lamp_left: 0.45, lamp_right: 0.45};
+const SHADE_NAMES = {'cover.kitchen_left_shade': 'Kitchen Left', 'cover.kitchen_right_shade': 'Kitchen Right',
+  'cover.roller_shade_866d': 'Dining Left', 'cover.dining_room_center_shade': 'Dining Center', 'cover.roller_shade_a783': 'Dining Right'};
+let info, lights, shades, day = 0, shownDay = 0, dirty = true, running = false, last = 0;
+
+const VS = `#version 300 es
+in vec2 p; out vec2 uv;
+void main() { uv = vec2(p.x * .5 + .5, .5 - p.y * .5); gl_Position = vec4(p, 0, 1); }`;
+// One pass per source picture, added together in linear light.
+const ADD = `#version 300 es
+precision highp float;
+in vec2 uv; out vec4 o;
+uniform sampler2D up, down, dayUp, dayDown;
+uniform vec3 tint;
+uniform float closed[5], ambient;
+uniform vec2 tl[5], ax[5], ay[5];
+vec3 decode(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+vec3 lin(sampler2D t) { return decode(texture(t, uv).rgb) * 2.0; }   // rendered one stop dark
+void main() {
+  float cover = -1.0, edge = 0.0;
+  for (int i = 0; i < 5; i++) {
+    vec2 d = uv - tl[i];
+    float det = ax[i].x * ay[i].y - ax[i].y * ay[i].x;
+    float s = (d.x * ay[i].y - d.y * ay[i].x) / det;
+    float t = (ax[i].x * d.y - ax[i].y * d.x) / det;
+    if (s >= 0.0 && s <= 1.0 && t >= 0.0 && t <= 1.0) {
+      cover = step(t, closed[i]);
+      edge = cover * step(closed[i] - 0.035, t) * step(0.01, closed[i]);
+    }
+  }
+  float k = cover < 0.0 ? ambient : cover;   // windows: shade position; elsewhere: how dim the room gets
+  vec3 c = mix(lin(up), lin(down), k);
+  float fabric = step(0.05, distance(texture(dayUp, uv).rgb, texture(dayDown, uv).rgb));
+  c *= 1.0 - 0.35 * edge * fabric;
+  o = vec4(c * tint, 1);
+}`;
+const OUT = `#version 300 es
+precision highp float;
+in vec2 uv; out vec4 o;
+uniform sampler2D sum, mask;
+vec3 roll(vec3 x) { return mix(x, 0.7 + 0.3 * (1.0 - exp(-(x - 0.7) / 0.3)), step(0.7, x)); }
+void main() {
+  vec3 x = roll(texture(sum, vec2(uv.x, 1.0 - uv.y)).rgb);
+  vec3 c = mix(x * 12.92, 1.055 * pow(x, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, x));
+  float a = texture(mask, uv).a;
+  o = vec4(c * a, a);
+}`;
+
+const canvas = $('#c');
+const gl = canvas.getContext('webgl2', {premultipliedAlpha: true});
+let addProg, outProg, fbo, sumTex, tex = {}, loc = {};
+
+function program(fs) {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+  }
+  gl.bindAttribLocation(p, 0, 'p');
+  gl.linkProgram(p);
+  return p;
+}
+function texture(source) {
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  if (source) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+  return t;
+}
+async function image(name) {
+  const img = new Image();
+  img.src = pictureFor(name) || `img/${name}.webp`;       // a light's own uploaded picture (Setup > Your House Model) wins
+  await img.decode();
+  tex[name] = texture(img);
+}
+function bind(unit, t) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); }
+const rgb = hex => [1, 3, 5].map(i => Math.pow(parseInt(hex.slice(i, i + 2), 16) / 255, 2.2));
+
+function render() {
+  const [w, h] = info.res;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.viewport(0, 0, w, h);
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.useProgram(addProg);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+  gl.uniform1fv(loc.closed, shades.map(s => 1 - s.shown / 100));
+  const ambient = shades.reduce((a, s) => a + 1 - s.shown / 100, 0) / shades.length;
+  bind(2, tex.day_up); bind(3, tex.day_down);
+  const pass = (name, tint, amb) => {
+    bind(0, tex[name + '_up']); bind(1, tex[name + '_down']);
+    gl.uniform3fv(loc.tint, tint);
+    gl.uniform1f(loc.ambient, amb);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+  const night = NIGHT * (1 - shownDay);            // lifted so the rooms stay readable in the dark
+  pass('night', [night, night, night], ambient);
+  if (shownDay > 0.001) pass('day', [shownDay, shownDay, shownDay], ambient);
+  for (const l of lights) {
+    if (l.shown < 0.002) continue;
+    // lamps are subtle against full daylight
+    const k = Math.pow(l.shown, 1.4) * (GAIN[l.layer] || 3) * (1 - (DAY_FADE[l.layer] ?? 0.7) * shownDay);
+    for (const layer of l.layers) pass('light_' + layer, rgb(l.color).map(c => c * k), 0);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.disable(gl.BLEND);
+  gl.useProgram(outProg);
+  bind(0, sumTex); bind(1, tex.day_up);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+// Ease every light and shade toward what was asked for, then stop drawing.
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000 || 0.016);
+  last = now;
+  let moving = false;
+  const toward = (value, target, rate) => {
+    const step = rate * dt;
+    if (Math.abs(target - value) <= step) return target;
+    moving = true;
+    return value + Math.sign(target - value) * step;
+  };
+  for (const l of lights) l.shown = toward(l.shown, l.on ? l.level / 100 : 0, 2.5);
+  for (const s of shades) s.shown = toward(s.shown, s.position, 28);
+  shownDay = toward(shownDay, day, 1.5);
+  render();
+  if (moving) requestAnimationFrame(frame); else running = false;
+}
+function kick() { sync(); if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); } }
+
+// Setup > Kitchen Lights: lights listed there act as one control. The first one leads and the others ride along; a light not listed is its own button and card.
+const inKitchenSet = l => l.entities.some(e => CONFIG.kitchenLights.includes(e));
+const isPartner = l => inKitchenSet(l) && lights.find(inKitchenSet) !== l;
+const withPartner = l => inKitchenSet(l) && !isPartner(l) ? [l, ...lights.filter(isPartner)] : [l];
+function toggle(l) {
+  const on = !withPartner(l).every(m => m.on);
+  for (const m of withPartner(l)) m.on = on;
+  kick();
+}
+function sync() {
+  for (const l of lights) {
+    const on = withPartner(l).every(m => m.on);
+    l.button.classList.toggle('on', on);
+    l.slider.value = l.level;
+    for (const s of l.spots) s.classList.toggle('on', on);
+  }
+  for (const s of shades) { s.slider.value = s.position; s.label.textContent = `${s.name}: ${s.position}% open`; }
+  $('#day').value = day * 100;
+}
+const SCENES = {
+  'All Off': () => false,
+  'All On': () => ({level: 85}),
+  'Evening': l => ({fan: {level: 35}, lamp_left: {level: 70}, lamp_right: {level: 70}, cabinet: {level: 60}, dining: {level: 40}}[l.layer] || false),
+  'TV': l => ({tv_back: {level: 90}, cans: {level: 30}}[l.layer] || false),
+  'Late Night': l => ({cabinet: {level: 50}}[l.layer] || false),
+  'Cooking': l => ({kitchen_cans: {level: 100}, cabinet: {level: 100}}[l.layer] || false),
+};
+
+function build() {
+  for (const [name, pick] of Object.entries(SCENES)) {
+    const b = Object.assign(document.createElement('button'), {textContent: name});
+    b.onclick = () => {
+      for (const l of lights) {
+        const set = pick(l);
+        l.on = !!set;
+        if (set) { l.level = set.level; l.color = set.color || DAYLIGHT; if (l.swatch) l.swatch.value = l.color; }
+      }
+      kick();
+    };
+    $('#scenes').append(b);
+  }
+  for (const l of lights) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    l.button = Object.assign(document.createElement('button'), {textContent: l.name, onclick: () => toggle(l)});
+    row.append(l.button);
+    if (COLORABLE.includes(l.layer)) {
+      l.swatch = Object.assign(document.createElement('input'), {type: 'color', value: l.color, title: 'Color'});
+      l.swatch.oninput = () => { l.color = l.swatch.value; l.on = true; kick(); };
+      row.append(l.swatch);
+    } else row.append(document.createElement('span'));
+    l.slider = Object.assign(document.createElement('input'), {type: 'range', min: 5, max: 100, value: l.level, title: 'Brightness'});
+    l.slider.oninput = () => { for (const m of withPartner(l)) { m.level = +l.slider.value; m.on = true; } kick(); };
+    row.append(l.slider);
+    $('#lights').append(row);
+    // one button per light: the middle of its fixtures (the first one for the cabinet strips)
+    let mine = info.spots.filter(s => l.entities.includes(s.id));
+    if (l.layer === 'cabinet') mine = mine.slice(0, 1);
+    const each = l.layers.length > 1;               // a group shows every fixture
+    const mean = k => mine.reduce((a, s) => a + s[k], 0) / mine.length;
+    l.spots = (each ? mine : mine.length ? [{u: mean('u'), v: mean('v')}] : []).map(s => {
+      const dot = Object.assign(document.createElement('button'), {className: 'spot', textContent: '💡', title: l.name, onclick: () => toggle(l)});
+      dot.style.left = s.u * 100 + '%'; dot.style.top = s.v * 100 + '%';
+      $('#wrap').append(dot);
+      return dot;
+    });
+  }
+  for (const s of shades) {
+    const wrap = Object.assign(document.createElement('label'), {className: 'shade'});
+    s.label = document.createElement('span');
+    s.slider = Object.assign(document.createElement('input'), {type: 'range', min: 0, max: 100, value: s.position});
+    s.slider.oninput = () => { s.position = +s.slider.value; kick(); };
+    wrap.append(s.label, s.slider);
+    $('#shades').append(wrap);
+  }
+  const all = v => () => { shades.forEach(s => s.position = v); kick(); };
+  $('#up').onclick = all(100); $('#half').onclick = all(50); $('#down').onclick = all(0);
+  $('#day').oninput = e => { day = e.target.value / 100; kick(); };
+  // tapping a window opens or closes that shade
+  canvas.onclick = e => {
+    const r = canvas.getBoundingClientRect(), u = (e.clientX - r.left) / r.width, v = (e.clientY - r.top) / r.height;
+    for (const s of shades) {
+      const a = [s.tr[0] - s.tl[0], s.tr[1] - s.tl[1]], b = [s.bl[0] - s.tl[0], s.bl[1] - s.tl[1]], d = [u - s.tl[0], v - s.tl[1]];
+      const det = a[0] * b[1] - a[1] * b[0], p = (d[0] * b[1] - d[1] * b[0]) / det, q = (a[0] * d[1] - a[1] * d[0]) / det;
+      if (p >= -0.15 && p <= 1.15 && q >= -0.1 && q <= 1.1) { s.position = s.position > 50 ? 0 : 100; kick(); return; }
+    }
+  };
+}
+function fit() {
+  const box = $('#stage'), [w, h] = info.res, k = Math.min(box.clientWidth / w, box.clientHeight / h);
+  $('#wrap').style.width = w * k + 'px';
+  $('#wrap').style.height = h * k + 'px';
+}
+
+// ---------------- fan, temperatures, motion, doors and leaks ----------------
+const SVG = 'http://www.w3.org/2000/svg';
+const inRoom = ([x, y]) => (x > 910 && x < 1222 && y > 218 && y < 438) || (x > 606 && x < 1222 && y >= 432 && y < 818);
+const screen = (x, y, z) => { const p = info.plane; return [0, 1].map(i => (p.o[i] + x * p.x[i] + y * p.y[i] + z * p.z[i]) * info.res[i]); };
+const circle = (x, y, z, r) => Array.from({length: 24}, (_, i) => screen(x + r * Math.cos(i / 24 * 6.283), y + r * Math.sin(i / 24 * 6.283), z).join(',')).join(' ');
+const shape = (tag, cls, points) => { const e = document.createElementNS(SVG, tag); e.setAttribute('class', cls); if (points) e.setAttribute('points', points); $('#over').append(e); return e; };
+
+async function room() {
+  const [devices, ha] = await Promise.all(['devices.json', 'ha_registry.json'].map(async f => (await fetch(f)).json()));
+  const over = document.createElementNS(SVG, 'svg');
+  over.id = 'over';
+  over.setAttribute('viewBox', `0 0 ${info.res[0]} ${info.res[1]}`);
+  canvas.after(over);
+
+  const fan = devices.find(d => d.entities.includes('fan.living_room_ceiling_fan'));
+  if (fan && fan.points.length) {
+    const [x, y] = fan.points[0];
+    // the same fan drawing as the whole house and the rooms (under a .plan element, so the fan styles apply), seen through this picture's camera; it eases up to speed and down to a stop
+    const fanLayer = svg('g', {class: 'plan'}, over), commonCam = cameraOf(info);
+    let speed = 0, lastPercent = null;
+    const drawIt = () => {
+      fanLayer.replaceChildren();
+      drawFan(fanLayer, fan, x, y, commonCam, {open: e => { e.stopPropagation(); card.hidden = !card.hidden; refresh(); }, toggle: () => choices[speed ? 0 : 2].onclick()});
+      fanLayer.lastChild.style.pointerEvents = 'auto';
+    };
+    const [hx, hy] = screen(x, y, 7.2);
+    const light = lights.find(l => l.layer === 'fan');
+    light?.spots.forEach(s => s.remove());
+    if (light) light.spots = [];
+    const card = Object.assign(document.createElement('div'), {id: 'fancard', hidden: true});
+    card.innerHTML = '<b>Ceiling Fan</b><button data-light>Light</button><input data-dim type="range" min="1" max="100" aria-label="Fan light brightness"><div></div>';
+    card.style.left = hx / info.res[0] * 100 + '%'; card.style.top = hy / info.res[1] * 100 + '%';
+    $('#wrap').append(card);
+    const refresh = () => {
+      card.querySelector('[data-light]').classList.toggle('on', !!light?.on);
+      if (light) card.querySelector('[data-dim]').value = light.level;
+      [...card.querySelectorAll(':scope > div button')].forEach((c, i) => c.classList.toggle('on', choices[i].classList.contains('on')));
+    };
+    card.querySelector('[data-light]').onclick = () => { toggle(light); refresh(); };
+    card.querySelector('[data-dim]').oninput = e => { light.level = +e.target.value; light.on = true; kick(); card.querySelector('[data-light]').classList.add('on'); };
+    addEventListener('click', e => { if (!card.contains(e.target)) card.hidden = true; });
+    const FAN = 'fan.living_room_ceiling_fan', PERCENT = {0: 0, 2.5: 33, 5: 66, 9: 100};
+    const choices = [['Off', 0], ['Low', 2.5], ['Medium', 5], ['High', 9]].map(([name, rate]) => {
+      const b = Object.assign(document.createElement('button'), {textContent: name, className: rate ? '' : 'on'});
+      b.onclick = () => {
+        speed = rate; choices.forEach(c => c.classList.toggle('on', c === b)); refresh();
+        (snap.states[FAN] ||= {state: 'off'});
+        put(FAN, {state: rate ? 'on' : 'off', percentage: PERCENT[rate]});
+        lastPercent = null; drawIt();
+      };
+      $('#fan').append(b);
+      card.querySelector('div').append(Object.assign(document.createElement('button'), {textContent: name, onclick: () => b.onclick()}));
+      return b;
+    });
+    const follow = () => {                             // changed from another screen
+      const s = snap.states[FAN];
+      if (!s) return;
+      const percent = s.state === 'on' ? s.percentage ?? 100 : 0;
+      speed = percent > 80 ? 9 : percent > 45 ? 5 : percent > 0 ? 2.5 : 0;
+      choices.forEach((c, i) => c.classList.toggle('on', [0, 2.5, 5, 9][i] === speed));
+      if (percent !== lastPercent) { lastPercent = percent; drawIt(); }       // only when it changed, so the blades are never restarted
+    };
+    follow();
+    watchers.push(follow);
+  }
+
+  const value = id => snap.states[id] ? {state: snap.states[id].state, class: snap.states[id].device_class} : ha.states[id] || {};
+  const temperature = d => d.entities.map(value).find(s => s.class === 'temperature' && !isNaN(s.state));
+  const here = devices.filter(d => ['climate', 'motion', 'door', 'leak', 'purifier'].includes(d.kind) && d.points.length && inRoom(d.points[0]));
+  const test = {motion: false, door: false, leak: false};
+  let all = false;
+  const draw = () => {
+    document.querySelectorAll('.chip, #over .ring, #over .swing, #over .opening, #over .flap').forEach(e => e.remove());
+    const quad = (cls, corners) => shape('polygon', cls, corners.map(c => screen(...c).join(',')).join(' '));
+    const tag = (text, cls, x, y, z) => {
+      const [u, v] = screen(x, y, z);
+      const chip = Object.assign(document.createElement('div'), {className: 'chip ' + cls, textContent: text});
+      chip.style.left = u / info.res[0] * 100 + '%'; chip.style.top = v / info.res[1] * 100 + '%';
+      $('#wrap').append(chip);
+    };
+    // the back door and the dishwasher are drawn open; closed is how the picture already shows them
+    if (value('binary_sensor.example_back_door').state === 'on' || test.door) {
+      quad('opening', [[1209, 462, 0], [1209, 516, 0], [1209, 516, 6.8], [1209, 462, 6.8]]);
+      quad('swing', [[1209, 516, 0], [1159, 503, 0], [1159, 503, 6.8], [1209, 516, 6.8]]);
+    }
+    if (value('binary_sensor.dishwasher_door_sensor').state === 'on') quad('flap', [[1169, 308, 0.9], [1169, 347, 0.9], [1124, 347, 0.9], [1124, 308, 0.9]]);
+    if (typeof applianceState === 'function' && CONFIG.appliances[0] && snap.states[CONFIG.appliances[0].status]) {
+      const state = applianceState(CONFIG.appliances[0]);
+      if (state.kind !== 'idle' || (typeof editing !== 'undefined' && editing)) {     // while editing it always shows, so it can be moved
+        tag(`Dishwasher: ${state.text}`, state.kind, 1085, 318, 0);
+        if (typeof movable === 'function') movable($('#wrap').lastElementChild, 'tag:Dishwasher');
+      }
+    }
+    for (const d of here) {
+      const on = c => d.entities.some(e => value(e).state === 'on' && c.includes(value(e).class));
+      const motion = on(['motion', 'occupancy']) || (test.motion && d.entities.some(e => ['motion', 'occupancy'].includes(value(e).class)));
+      const open = d.kind === 'door' && !/Dishwasher/.test(d.name) && (on(['door', 'window', 'opening']) || (test.door && d.name === 'Back Door Sensor'));
+      const wet = d.kind === 'leak' && (on(['moisture']) || test.leak);
+      const [x, y] = d.points[0];
+      if (motion) shape('polygon', 'ring', circle(x, y, 0.1, 55));
+      const t = temperature(d);
+      let text = '';
+      if (d.kind === 'climate' && t) text = `🌡️ ${Math.round(t.state)}°`;
+      if (open) text = `🚪 ${d.name.replace(' Sensor', '')} Open`;
+      if (wet) text = `💧 Water: ${d.area}`;
+      if (!text && all && !/Dishwasher/.test(d.name)) text = {climate: '🌡️', motion: '🚶', door: '🚪', leak: '💧', purifier: '🍃'}[d.kind] + ' ' + d.name.replace(' Sensor', '');
+      if (!text) continue;
+      const [u, v] = screen(x, y, Math.min(d.z, 6));
+      const chip = Object.assign(document.createElement('div'), {className: 'chip' + (wet ? ' wet' : open ? ' alert' : ''), textContent: text});
+      chip.style.left = u / info.res[0] * 100 + '%'; chip.style.top = v / info.res[1] * 100 + '%';
+      if (d.kind === 'climate' && snap.states[d.entities.find(e => e.startsWith('climate.'))]) {   // the thermostat on the wall
+        chip.classList.add('press');
+        chip.onclick = e => deviceCard(d, e.clientX, e.clientY);
+      }
+      $('#wrap').append(chip);
+      movable(chip, d.id);
+    }
+    const tv = snap.states['media_player.example_receiver'] && devices.find(d => d.points.length && d.entities.includes('media_player.example_tv'));
+    if (tv) {
+      tag('📺 Remote', 'press', tv.points[0][0], tv.points[0][1], 7.5);
+      const chip = $('#wrap').lastElementChild;
+      chip.onclick = e => mediaCard(e.clientX, e.clientY, 'Living Room');
+      movable(chip, 'remote');
+    }
+    $('#all').classList.toggle('on', all);
+    for (const k in test) $('#' + k).classList.toggle('on', test[k]);
+  };
+  $('#all').onclick = () => { all = !all; draw(); };
+  for (const k in test) $('#' + k).onclick = () => { test[k] = !test[k]; draw(); };
+  $('#note').textContent = 'Readings are a snapshot from Home Assistant, not live yet.';
+  draw();
+  if (typeof watchers !== 'undefined') watchers.push(draw);
+  return devices;
+}
+async function start() {
+  if (!gl || !gl.getExtension('EXT_color_buffer_float')) throw new Error('This browser cannot draw the lighting effects.');
+  info = await (await fetch('img/preview.json')).json();
+  lights = [];
+  for (const l of info.lights) {
+    if (l.layer === 'kitchen_cans') l.name = 'Kitchen Lights';
+    const cans = l.layer.startsWith('can_'), group = cans && lights.find(x => x.layer === 'cans');
+    if (group) { group.layers.push(l.layer); group.entities.push(...l.entities); continue; }
+    lights.push({...l, ...(cans && {layer: 'cans', name: 'Living Room Cans'}), layers: [l.layer], entities: [...l.entities],
+                 on: false, level: 80, shown: 0, color: DAYLIGHT});
+  }
+  shades = info.shades.map(s => ({...s, name: SHADE_NAMES[s.id], position: 100, shown: 100}));
+  const [w, h] = info.res;
+  canvas.width = w; canvas.height = h;
+  addProg = program(ADD); outProg = program(OUT);
+  const quad = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const names = ['day', 'night', ...info.lights.map(l => 'light_' + l.layer)];
+  await Promise.all(names.flatMap(n => [image(n + '_up'), image(n + '_down')]));
+  sumTex = texture(null);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+  fbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sumTex, 0);
+  gl.useProgram(addProg);
+  ['up', 'down', 'dayUp', 'dayDown'].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(addProg, n), i));
+  for (const n of ['tint', 'closed', 'ambient']) loc[n] = gl.getUniformLocation(addProg, n);
+  gl.uniform2fv(gl.getUniformLocation(addProg, 'tl'), shades.flatMap(s => s.tl));
+  gl.uniform2fv(gl.getUniformLocation(addProg, 'ax'), shades.flatMap(s => [s.tr[0] - s.tl[0], s.tr[1] - s.tl[1]]));
+  gl.uniform2fv(gl.getUniformLocation(addProg, 'ay'), shades.flatMap(s => [s.bl[0] - s.tl[0], s.bl[1] - s.tl[1]]));
+  gl.useProgram(outProg);
+  gl.uniform1i(gl.getUniformLocation(outProg, 'sum'), 0);
+  gl.uniform1i(gl.getUniformLocation(outProg, 'mask'), 1);
+  $('#msg').remove();
+  build(); fit(); kick();
+  const query = new URLSearchParams(location.search);
+  const phone = query.has('phone') || matchMedia('(max-width: 700px)').matches;
+  const wall = query.has('tablet') || query.has('pc') || phone;
+  if (wall) { snap = HA ? await haSnapshot() : await (await fetch('snapshot.json')).json(); await loadLayout(); applyLayout(); }
+  const devices = await room();
+  if (wall) { document.body.classList.add('tablet'); document.body.classList.toggle('phone', phone); await tablet(devices); fit(); }
+  addEventListener('resize', fit);
+  if (query.has('selftest') && wall) setTimeout(() => selftest(devices), 800);
+  window.demo = {lights, shades, kick, setDay: v => { day = v; kick(); }};
+}
+start().catch(e => { console.error(e); const m = $('#msg'); if (m) m.textContent = e.message; });
+</script>
+</body>
+</html>

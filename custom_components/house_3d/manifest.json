@@ -1,0 +1,20 @@
+{
+  "domain": "house_3d",
+  "name": "House 3D",
+  "codeowners": [
+    "@mallison01"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "http",
+    "panel_custom",
+    "websocket_api"
+  ],
+  "documentation": "https://github.com/mallison01/house-3d",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/mallison01/house-3d/issues",
+  "single_config_entry": true,
+  "version": "0.2.0"
+}

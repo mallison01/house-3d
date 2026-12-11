@@ -1,0 +1,74 @@
+/* The phone layout: one column that scrolls, the bar fixed at the bottom, popups rising from the bottom.
+   Used when the screen is narrow, or when the address ends in ?phone. */
+body.tablet.phone { flex-direction: column; height: 100vh; height: 100dvh; overflow-x: hidden; overflow-y: auto; padding-bottom: 66px; user-select: none; }
+body.phone > * { flex: none; }
+body.phone #side { display: contents; }
+body.phone[data-view=full] #side { display: none; }
+body.phone .clockline { order: 1; padding: 10px 10px 0; flex-wrap: wrap; }
+body.phone .who { order: 2; padding: 6px 10px 0; }
+body.phone #main { order: 3; flex: none; width: 100%; }
+body.phone #sidebody { order: 4; flex: none; padding: 0 10px 12px; }
+body.phone #sidebody .card { background: #1c212b; border: 1px solid #323948; border-radius: 12px; padding: 8px 10px; text-align: left; }
+body.phone #page { flex: none; min-height: 0; padding: 8px; }
+body.phone #page > * { flex: none; }
+body.phone #stage { flex: none; height: 118vw; width: 100%; }
+body.phone .spot { width: 28px; height: 28px; margin: -14px 0 0 -14px; font-size: 13px; }
+
+/* the bar: swipe it sideways to reach the rest */
+body.phone nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 11; grid-auto-columns: minmax(84px, 1fr); overflow-x: auto; scrollbar-width: none; }
+
+/* house and rooms */
+body.phone .rooms { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+body.phone .rooms button { flex: none; }
+body.phone .planbox { flex: none; height: 86vw; }
+body.phone .tiles { max-height: none; grid-template-columns: repeat(2, 1fr); }
+
+/* every other screen becomes one column */
+body.phone .weatherpage, body.phone .climatepage, body.phone .calpage, body.phone .mappage, body.phone .mediamain { display: flex; flex-direction: column; }
+body.phone .wcol, body.phone .mediamain > *, body.phone .around { overflow: visible; }
+body.phone .wcol > .radar { flex: none; height: 280px; }
+body.phone .wcol > .wtiles { grid-template-columns: repeat(2, 1fr); grid-auto-rows: 104px; flex: none; }
+body.phone .places { grid-template-columns: 1fr 1fr; }
+body.phone .hero > b { font-size: 48px; }
+body.phone .hero > i { font-size: 38px; }
+body.phone .hero > small { display: none; }
+body.phone .weekrows button { grid-template-columns: 38px 24px 44px 32px 1fr 32px; gap: 5px; min-height: 32px; }
+body.phone .hours { grid-template-columns: repeat(6, 1fr); row-gap: 12px; }
+body.phone .thermo { overflow: hidden; }
+body.phone .tempmap { flex: none; height: 82vw; }
+body.phone .outdays span { flex-direction: column; align-items: center; gap: 0; }
+body.phone .devices { display: flex; overflow-x: auto; scrollbar-width: none; }
+body.phone .devices > button { flex: 0 0 44%; }
+body.phone .mediamain .applist > .apps { max-height: 360px; flex: none; }
+body.phone .map { height: 62vh; }
+body.phone .energypage { flex: none; }
+body.phone .energyhead, body.phone .etabs, body.phone .ranges { flex-wrap: wrap; }
+body.phone .energybody { overflow: visible; padding: 0; }
+body.phone .stats, body.phone .halves, body.phone .energycols { display: grid; grid-template-columns: 1fr; grid-auto-flow: row; }
+body.phone .stats { grid-template-columns: 1fr 1fr; }
+body.phone .stats > :last-child:nth-child(odd) { grid-column: 1 / -1; }   /* a lone last tile spans the row */
+body.phone .etabs, body.phone .ranges { display: grid; gap: 6px; }
+body.phone .etabs { grid-template-columns: repeat(4, 1fr); }
+body.phone .ranges { grid-template-columns: repeat(5, 1fr); }
+body.phone .etabs button, body.phone .ranges button { min-width: 0; padding-left: 4px; padding-right: 4px; }
+body.phone .usecols { columns: 1; }
+body.phone .sankey { overflow-x: auto; }
+body.phone .sankey svg { width: 760px; }
+body.phone .rings .ring-gauge svg { width: 76px; }
+body.phone .daterange { justify-content: flex-start; }
+
+/* popups */
+body.phone .pop { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: 100%; max-height: 82vh; border-radius: 18px 18px 0 0; }
+body.phone .back, body.phone .back.wide { align-items: flex-end; }
+body.phone .back .sheet, body.phone .back.wide .sheet { width: 100%; max-width: 100%; max-height: 92vh; border-radius: 18px 18px 0 0; padding: 14px 12px; }
+body.phone .back.pin .sheet { width: 100%; }
+body.phone .graphs { grid-template-columns: 1fr; }
+body.phone .facts2, body.phone .records { grid-template-columns: 1fr 1fr; }
+body.phone .banner { flex-wrap: wrap; }
+body.phone .spans { flex-wrap: wrap; }
+body.phone .probes { grid-template-columns: 1fr; }
+body.phone #editpanel { width: 100%; top: 40vh; border-left: 0; border-top: 2px solid #4dabf7; z-index: 13; }
+body.phone .wxstats { grid-template-columns: repeat(2, 1fr); }
+body.phone .camcard { flex: none !important; }
+body.phone .calhead { flex-wrap: wrap; gap: 6px; }
+body.phone .calhead h3 { min-width: 0; flex: 1; }

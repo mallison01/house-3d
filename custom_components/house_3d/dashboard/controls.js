@@ -1,0 +1,147 @@
+// The thermostat dial and the remote controls. Mockup: they change the copy in the browser only.
+
+// ---------------- thermostat: drag the dial or use the buttons ----------------
+const MODE_NAMES = {off: 'Off', heat: 'Heat', cool: 'Cool', heat_cool: 'Auto', fan_only: 'Fan Only'};
+const MODE_ICONS = {off: '⏻', heat: '🔥', cool: '❄️', heat_cool: '🔁', fan_only: '🌀'};
+const HEAT = '#ff8a3d', COOL = '#3d9bff';
+
+function climateControls(body, id, redraw) {
+  const s = () => S(id), mode = s().state;
+  const lo = s().min_temp ?? 50, hi = s().max_temp ?? 90;
+  const keys = mode === 'heat_cool' ? ['target_temp_low', 'target_temp_high'] : mode === 'heat' || mode === 'cool' ? ['temperature'] : [];
+  const tint = key => key === 'target_temp_low' || (key === 'temperature' && mode === 'heat') ? HEAT : COOL;
+  const angle = t => -135 + (Math.min(hi, Math.max(lo, t)) - lo) / (hi - lo) * 270;      // degrees from straight up
+  const point = (a, r = 82) => [100 + r * Math.sin(a * Math.PI / 180), 100 - r * Math.cos(a * Math.PI / 180)];
+  const arc = (a0, a1) => { const [x0, y0] = point(a0), [x1, y1] = point(a1); return `M${x0} ${y0}A82 82 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`; };
+
+  const dial = el('div', {className: 'dial'});
+  let active = keys[0];
+  const paint = () => {
+    const now = s().current_temperature;
+    let marks = `<path class="track" d="${arc(-135, 135)}"/>`;
+    for (let i = 0; i <= 54; i++) {
+      const a = -135 + i * 5, t = lo + i / 54 * (hi - lo);
+      const lit = now != null && keys.find(k => tint(k) === HEAT ? t >= now && t <= s()[k] : t <= now && t >= s()[k]);
+      const near = now != null && Math.abs(angle(now) - a) < 2.6;
+      const [x0, y0] = point(a, near ? 60 : 64), [x1, y1] = point(a, 72);
+      marks += `<line class="tick${near ? ' near' : ''}" x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}"${lit ? ` style="stroke:${tint(lit)}"` : ''}/>`;
+    }
+    for (const key of keys) {
+      const a = angle(s()[key]);
+      const [from, to] = tint(key) === HEAT ? [-135, a] : [a, 135];
+      if (to - from > 0.5) marks += `<path class="band" stroke="${tint(key)}" d="${arc(from, to)}"/>`;
+    }
+    if (now != null) { const [x, y] = point(angle(now)); marks += `<circle class="nowdot" cx="${x}" cy="${y}" r="4"/>`; }
+    for (const key of keys) { const [x, y] = point(angle(s()[key])); marks += `<circle class="knob" cx="${x}" cy="${y}" r="${key === active ? 11 : 9}" stroke="${tint(key)}"/>`; }
+    const targets = keys.map(k => `<tspan fill="${tint(k)}">${round(s()[k])}°</tspan>`).join('<tspan fill="#8c95a8" dx="4" dy="0"> · </tspan>');
+    const action = !keys.length ? MODE_NAMES[mode] : now == null ? '' : mode === 'cool' && now > s().temperature ? 'Cooling' :
+      mode === 'heat' && now < s().temperature ? 'Heating' : mode === 'heat_cool' && now < s().target_temp_low ? 'Heating' :
+      mode === 'heat_cool' && now > s().target_temp_high ? 'Cooling' : 'Holding';
+    dial.innerHTML = `<svg viewBox="0 0 200 178">${marks}<text class="action" x="100" y="68">${action}</text>
+      <text class="target${keys.length > 1 ? ' two' : ''}" x="100" y="112">${targets || (now == null ? '–' : round(now) + '°')}</text>
+      <text class="current" x="100" y="138">${now == null ? '' : 'Now ' + round(now) + '°'}</text></svg>`;
+  };
+  const set = (key, value) => {
+    let v = Math.min(hi, Math.max(lo, Math.round(value)));
+    if (key === 'target_temp_low') v = Math.min(v, s().target_temp_high - 2);
+    if (key === 'target_temp_high') v = Math.max(v, s().target_temp_low + 2);
+    if (v !== s()[key]) put(id, {[key]: v});
+    paint();
+  };
+  const dragged = e => {
+    const r = dial.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width * 200 - 100, y = (e.clientY - r.top) / r.height * 178 - 100;
+    return Math.atan2(x, -y) * 180 / Math.PI;
+  };
+  dial.onpointerdown = e => {
+    if (!keys.length) return;
+    const temp = a => lo + (Math.min(135, Math.max(-135, a)) + 135) / 270 * (hi - lo);
+    const t = temp(dragged(e));
+    active = keys.reduce((best, k) => Math.abs(s()[k] - t) < Math.abs(s()[best] - t) ? k : best);
+    dial.setPointerCapture(e.pointerId);
+    const move = m => set(active, temp(dragged(m)));
+    move(e);
+    dial.onpointermove = move;
+    dial.onpointerup = dial.onpointercancel = () => dial.onpointermove = null;
+  };
+  paint();
+  body.append(dial);
+  // the last day of this thermostat's own reading, so a glance shows whether the house is warming or cooling
+  const trend = (snap.history?.[id + '@temp'] || []);
+  if (trend.length > 1) {
+    const now = trend.at(-1)[1];
+    body.append(el('div', {className: 'climtrend', style: `--c:${tempColor(now)}`},
+      el('div', {className: 'trendhead'}, el('span', {textContent: 'Last 24 Hours'}), el('b', {textContent: range(trend)})),
+      Object.assign(el('div', {className: 'trendline'}), {innerHTML: spark(trend)})));
+  }
+
+  const change = p => { put(id, p); redraw(); };
+  const bump = by => () => set(active, s()[active] + by);
+  if (keys.length) body.append(el('div', {className: 'bumps'}, button('−', bump(-1)),
+    ...(keys.length > 1 ? [row(...keys.map(k => button(k === 'target_temp_low' ? 'Heat' : 'Cool', e => {
+      active = k; paint(); [...e.target.parentElement.children].forEach(b => b.classList.toggle('on', b === e.target));
+    }, k === active)))] : [el('span')]), button('+', bump(1))));
+  body.append(el('div', {className: 'modes'}, ...(s().hvac_modes || []).map(m => el('button', {className: m === mode ? 'on' : '', onclick: () => {
+    const p = {state: m};
+    if (m === 'heat_cool') Object.assign(p, {target_temp_low: s().target_temp_low ?? 68, target_temp_high: s().target_temp_high ?? 74});
+    else if (m !== 'off') p.temperature = s().temperature ?? (m === 'heat' ? 68 : 74);
+    change(p);
+  }}, el('i', {textContent: MODE_ICONS[m] || '•'}), el('span', {textContent: MODE_NAMES[m] || pretty(m)})))));
+  if (s().fan_modes) body.append(row(el('span', {textContent: 'Fan'}), ...s().fan_modes.map(f => button(pretty(f), () => change({fan_mode: f}), f === s().fan_mode))));
+}
+const climateLine = id => {
+  const s = S(id);
+  const target = s.state === 'heat_cool' ? `${round(s.target_temp_low)}–${round(s.target_temp_high)}°` : s.state === 'off' ? '' : `${round(s.temperature)}°`;
+  return `${s.current_temperature == null ? '–' : round(s.current_temperature) + '°'} · ${MODE_NAMES[s.state] || pretty(s.state)} ${target}`;
+};
+
+// ---------------- TV and receiver remotes ----------------
+
+const player = m => m.players.find(id => S(id).state !== 'unavailable') || m.players[0];
+const isOn = id => !['off', 'unavailable', 'standby', 'unknown'].includes(S(id).state);
+const mediaFor = d => CONFIG.media.find(m => d.entities.some(e => m.players.includes(e) || (m.zones || []).includes(e)));
+
+function volume(id) {
+  const level = () => round((S(id).volume_level ?? 0.3) * 100);
+  const out = el('span', {textContent: level() + '%'});
+  const range = el('input', {type: 'range', min: 0, max: 100, value: level()});
+  const show = () => { range.value = level(); out.textContent = level() + '%'; };
+  range.oninput = () => { put(id, {volume_level: range.value / 100}); show(); };
+  const step = by => () => { put(id, {volume_level: Math.min(1, Math.max(0, (S(id).volume_level ?? 0.3) + by))}); show(); };
+  const mute = button('🔇', () => { put(id, {is_volume_muted: !S(id).is_volume_muted}); mute.classList.toggle('on'); }, S(id).is_volume_muted);
+  return el('div', {className: 'volume'}, button('🔉', step(-0.03)), range, button('🔊', step(0.03)), mute, out);
+}
+function mediaControls(body, m, redraw) {
+  const id = player(m), s = S(id), on = isOn(id);
+  const sent = el('small', {textContent: s.state === 'unavailable' ? 'Not responding right now (probably off).' : on ? (s.media_title || s.app_name || '') : ''});
+  const key = (text, what, cls = '') => button(text, () => sent.textContent = 'Would send: ' + what, false, cls);
+  const power = button('⏻', () => { put(id, {state: on ? 'off' : 'on'}); redraw(); }, on, 'power');
+  body.append(el('div', {className: 'remotetop'}, power, el('span', {textContent: s.state === 'unavailable' ? 'Unavailable' : on ? 'On' : 'Off'})));
+  if (m.remote) body.append(
+    el('div', {className: 'ring'}, key('▲', 'Up', 'up'), key('◀', 'Left', 'left'), key('OK', 'Select', 'ok'), key('▶', 'Right', 'right'), key('▼', 'Down', 'down')),
+    row(key('↩ Back', 'Back'), key('⌂ Home', 'Home'), key('☰ Menu', 'Menu')));
+  body.append(volume(id), row(key('⏮', 'Previous'), key('⏪', 'Rewind'), key('⏯', 'Play / Pause'), key('⏩', 'Fast Forward'), key('⏭', 'Next')));
+  const picks = (title, k, list) => body.append(el('span', {textContent: title}), el('div', {className: 'sources'},
+    ...list.map(v => button(v.split(' ···')[0], () => { put(id, {[k]: v}); redraw(); }, v === s[k]))));
+  if (s.source_list) picks(m.remote ? 'Inputs and Apps' : 'Input', 'source', s.source_list);
+  if (s.sound_mode_list) {
+    const select = el('select', {}, ...s.sound_mode_list.map(v => el('option', {value: v, textContent: v.split(' ···')[0], selected: v === s.sound_mode})));
+    select.onchange = () => put(id, {sound_mode: select.value});
+    body.append(el('label', {className: 'pick'}, el('span', {textContent: 'Sound'}), select));
+  }
+  for (const [i, zone] of (m.zones || []).entries()) {
+    const zon = isOn(zone);
+    body.append(row(el('span', {textContent: `Zone ${i + 2}`}), button('On', () => { put(zone, {state: 'on'}); redraw(); }, zon), button('Off', () => { put(zone, {state: 'off'}); redraw(); }, !zon)));
+    if (zon) body.append(volume(zone));
+  }
+  body.append(sent);
+}
+// one card for several devices in a room, with a tab for each
+function mediaCard(x, y, where) {
+  const list = CONFIG.media.filter(m => m.where === where);
+  card(x, y, where + ' Remote', (body, redraw) => {
+    const m = list.find(m => m.name === body.dataset.tab) || list[0];
+    if (list.length > 1) body.append(row(...list.map(o => button(o.short, () => { body.dataset.tab = o.name; redraw(); }, o === m))));
+    mediaControls(body, m, redraw);
+  });
+}

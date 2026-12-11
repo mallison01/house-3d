@@ -1,0 +1,22 @@
+{
+  "config": {
+    "step": {"user": {"title": "House 3D", "description": "Adds the House 3D panel to the sidebar. There is nothing to enter; set everything up on the Setup page inside the panel."}},
+    "abort": {"single_instance_allowed": "House 3D is already added."}
+  },
+  "services": {
+    "alert": {
+      "name": "Raise an Alert",
+      "description": "Shows a banner, pop-up or sound on every open House 3D screen. Use clear to remove it again.",
+      "fields": {
+        "id": {"name": "ID", "description": "Any short name; raising the same ID again updates it."},
+        "title": {"name": "Title", "description": "Heading of the alert."},
+        "message": {"name": "Message", "description": "Text under the heading."},
+        "severity": {"name": "Severity", "description": "Sets the color."},
+        "where": {"name": "Show As", "description": "Banner, pop-up, sound."},
+        "camera": {"name": "Camera", "description": "A camera to show in the pop-up."},
+        "auto_close_sec": {"name": "Close After", "description": "Seconds until the pop-up closes by itself (0 = stays)."},
+        "clear": {"name": "Clear", "description": "Remove this alert instead of raising it."}
+      }
+    }
+  }
+}

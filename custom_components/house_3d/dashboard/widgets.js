@@ -1,0 +1,99 @@
+// The summary widgets above the bottom bar: Climate, Lights, People, Appliances, Security. Each shows one number or word at a glance and opens a small card.
+// summaryBar(devices) -> {node, update}; update() is called whenever the snapshot changes.
+function summaryBar(devices) {
+  const S_ = () => CONFIG.summary, left = id => S_().leaveOut?.[id] || [], more = id => S_().bringIn?.[id] || [];
+  const adjust = (id, list) => [...list.filter(d => !left(id).includes(d.id)), ...devices.filter(d => more(id).includes(d.id) && !list.includes(d))];      // the devices Setup leaves out are dropped, the ones it brings in are added
+  const lightsOf = () => adjust('lights', devices.filter(d => d.points.length && (isFixture(d) || fanLight(d))));
+  const W = k => S_().words?.[k] ?? k;
+  const lightsOn = () => lightsOf().filter(d => deviceLight(d).on());
+  // the alarm panel, when Setup names one: its state word, and which arm modes it offers (bit values of supported_features)
+  const alarmId = () => CONFIG.alarm?.entity && snap.states[CONFIG.alarm.entity] ? CONFIG.alarm.entity : '';
+  const AL = k => CONFIG.alarm.words?.[k] ?? pretty(k);
+  const alarmWord = () => { const st = S(alarmId()).state; return AL(st) || pretty(st); };
+  const alarmUp = () => alarmId() && S(alarmId()).state !== 'disarmed';
+  const alarmAlert = () => alarmId() && ['triggered', 'pending'].includes(S(alarmId()).state);
+  const MODES = [[1, 'armed_home', 'arm_home'], [2, 'armed_away', 'arm_away'], [4, 'armed_night', 'arm_night'], [16, 'armed_vacation', 'arm_vacation']];
+  const alarmModes = () => { const f = S(alarmId()).supported_features ?? 3; return MODES.filter(([bit]) => f & bit); };
+  const sendAlarm = async (state, arming) => {
+    const id = alarmId(), s = S(id);
+    let code;
+    if (s.code_format && (!arming || s.code_arm_required !== false)) { code = await pinPad(AL('code'), async () => null); if (!code) return; }
+    put(id, {state, ...(code ? {code} : {})});
+  };
+  const watched = () => adjust('security', devices.filter(d => ((S_().securityKinds || []).includes(d.kind) || d.entities.includes(CONFIG.garageDoor)) && !(S_().ignoreNames && new RegExp(S_().ignoreNames, 'i').test(d.name))));
+  const openOnes = () => watched().filter(d => { const id = d.entities.find(e => /^(binary_sensor|lock|cover)\./.test(e)); const s = id && S(id).state; return s === 'on' || s === 'unlocked' || s === 'open'; });
+  const appliances = () => CONFIG.appliances.filter(a => !left('appliances').includes(a.name));
+  const people = () => watchedPeople().filter(p => !left('people').includes(p.name));
+  const running = () => appliances().filter(a => applianceState(a).kind === 'run');
+  const home = () => people().filter(isHome);
+  const TI = k => S_().tileIcons?.[k] || '';
+  // one tile style for every card: picture, name, state; hot = highlighted
+  const tile = (icon, name, state, onclick, hot, on) => el('button', {className: 'sectile' + (hot ? ' open' : ''), onclick}, iconEl(icon, undefined, on), el('span', {textContent: name}), el('b', {textContent: state}));
+  const tiles_ = (body, list) => { const g = el('div', {className: 'sectiles'}); g.append(...list); body.append(g); };
+
+  const all = [
+    {id: 'climate', icon: '🌡️', label: 'Climate', value: () => { const t = S(CONFIG.sensors.homeTemp).state; return isNaN(t) ? '—' : round(+t) + '°'; },
+      fill: body => tiles_(body, CONFIG.climates.map(([name, id]) => tile(TI('climate'), name, climateLine(id), e => card(e.clientX, e.clientY, name, (b, r) => climateControls(b, id, r)), S(id).state && S(id).state !== 'off')))},
+    {id: 'lights', icon: '💡', label: 'Lights', value: () => lightsOn().length ? `${lightsOn().length} ${W('on')}` : W('off'), badge: () => lightsOn().length, hot: () => lightsOn().length > 0,
+      fill: (body, redraw) => {
+        body.append(row(button(W('allOff'), () => { lightsOn().forEach(d => deviceLight(d).setOn(false)); redraw(); }), button(W('allOn'), () => { lightsOf().forEach(d => deviceLight(d).setOn(true)); redraw(); })));
+        const all = lightsOf().sort((a, b) => deviceLight(b).on() - deviceLight(a).on() || lampName(a).localeCompare(lampName(b)));
+        if (!all.length) body.append(el('small', {textContent: W('noneOn')}));
+        tiles_(body, all.map(d => { const on = deviceLight(d).on(); return tile(d.icon || TI('lights'), lampName(d), on ? W('on') : W('off'), () => { deviceLight(d).setOn(!on); redraw(); }, on, d.icon ? on : undefined); }));
+      }},
+    {id: 'people', icon: '👥', label: 'People', value: () => `${home().length} ${W('home')}`, badge: () => 0,
+      fill: body => tiles_(body, people().map(p => tile(TI('people'), p.name, isHome(p) ? W('home') : pretty(p.state || W('away')), null, isHome(p))))},
+    {id: 'appliances', icon: '🧺', label: 'Appliances', value: () => running().length ? `${running().length} ${W('running')}` : W('idle'), badge: () => running().length, hot: () => running().length > 0,
+      fill: body => tiles_(body, appliances().map(a => { const s = applianceState(a); return tile(a.icon || TI('appliances'), a.name, `${s.text} · door ${s.open ? 'open' : 'shut'}`, null, s.kind === 'done' || s.kind === 'run'); }))},
+    {id: 'security', icon: '🛡️', label: 'Security', value: () => alarmAlert() ? alarmWord() : openOnes().length ? `${openOnes().length} ${W('open')}` : alarmUp() ? alarmWord() : W('secure'), badge: () => openOnes().length, warn: () => openOnes().length > 0 || alarmAlert(),
+      fill: (body, redraw) => {
+        if (alarmId()) {
+          const up = alarmUp();
+          body.append(tile(TI('alarm'), CONFIG.alarm.title || 'Alarm', alarmWord(), null, up || alarmAlert(), up));
+          body.append(row(...(up ? [button(AL('disarm'), async () => { await sendAlarm('disarmed', false); redraw(); }, false)] : []),
+            ...alarmModes().filter(([, state]) => S(alarmId()).state !== state).map(([, state, label]) => button(AL(label), async () => { await sendAlarm(state, true); redraw(); }))));
+        }
+        const all = watched().sort((a, b) => openOnes().includes(b) - openOnes().includes(a) || nameOf(a).localeCompare(nameOf(b)));
+        if (!all.length) body.append(el('small', {textContent: 'No doors or locks are set up.'}));
+        const grid = el('div', {className: 'sectiles'});
+        for (const d of all) {
+          const id = d.entities.find(e => /^(binary_sensor|lock|cover)\./.test(e)), open = openOnes().includes(d);
+          grid.append(el('button', {className: 'sectile' + (open ? ' open' : ''), onclick: e => deviceCard(d, e.clientX, e.clientY)},
+            iconEl(d.icon || (d.kind === 'lock' ? '🔒' : d.entities.includes(CONFIG.garageDoor) ? '🚗' : '🚪'), undefined, d.icon ? open : undefined),
+            el('span', {textContent: nameOf(d).replace(/ (Door )?Sensor$/i, '')}), el('b', {textContent: id ? reading(id) : ''})));
+        }
+        body.append(grid);
+      }},
+  ];
+  const airSensors = () => (S_().air?.sensors || []).filter(id => snap.states[id]), airFilters = () => (S_().air?.filters || []).filter(id => snap.states[id]);
+  const airRunning = () => airFilters().filter(isOn);
+  const airName = id => S(id).friendly_name || pretty(id.split('.')[1]);
+  all.push({id: 'air', icon: '🌬️', label: 'Air', show: () => airSensors().length + airFilters().length > 0,
+    value: () => airFilters().length ? (airRunning().length ? `${airRunning().length} ${W('running')}` : W('idle')) : reading(airSensors()[0]),
+    hot: () => airRunning().length > 0,
+    fill: (body, redraw) => {
+      if (!airSensors().length && !airFilters().length) body.append(el('small', {textContent: W('noAir')}));
+      tiles_(body, [...airSensors().map(id => tile(TI('air'), airName(id), reading(id), null, false)),
+        ...airFilters().map(id => { const on = isOn(id); return tile(TI('air'), airName(id), on ? W('on') : W('off'), () => { put(id, {state: on ? 'off' : 'on'}); redraw(); }, on, on); })]);
+    }});
+  const node = el('div', {id: 'summary'});
+  let tiles = [], sig = '';
+  const build = () => {
+    sig = JSON.stringify(CONFIG.summary);
+    const order = [...(S_().order || []), ...all.map(i => i.id)].filter((id, n, l) => l.indexOf(id) === n);
+    const items = order.map(id => all.find(i => i.id === id)).filter(i => i && !(S_().hide || []).includes(i.id) && (!i.show || i.show()));
+    node.replaceChildren();
+    tiles = items.map(it => {
+      const label = S_().labels?.[it.id] || it.label, icon = S_().icons?.[it.id] || it.icon;
+      const value = el('b'), b = el('button', {className: 'sumtile', title: label}, iconEl(icon), value, el('span', {textContent: label}));
+      b.onclick = e => { const r = b.getBoundingClientRect(); card(r.left + r.width / 2, r.top - 300, label, (body, redraw) => it.fill(body, redraw)); pop?.box.classList.add('sumpop'); };
+      node.append(b);
+      return () => { value.textContent = it.value(); b.classList.toggle('sumhot', !!it.hot?.()); b.classList.toggle('sumwarn', !!it.warn?.()); };
+    });
+  };
+  build();
+  const update = () => { if (JSON.stringify(CONFIG.summary) !== sig) build(); tiles.forEach(f => f()); };
+  update();
+  setInterval(() => { if (JSON.stringify(CONFIG.summary) !== sig) update(); }, 1000);          // a change made in Setup shows within a second
+  return {node, update};
+}
