@@ -486,7 +486,10 @@ async function start() {
   const wall = query.has('tablet') || query.has('pc') || phone;
   if (wall) { snap = HA ? await haSnapshot() : await (await fetch('snapshot.json')).json(); await loadLayout(); applyLayout(); }
   const devices = await room();
-  if (wall) { document.body.classList.add('tablet'); document.body.classList.toggle('phone', phone); await tablet(devices); fit(); }
+  if (wall) { document.body.classList.add('tablet'); document.body.classList.toggle('phone', phone);
+    // a brand-new install has no devices yet: open the welcome and restore card at once, on any page
+    if (!CONFIG.setupDone && !devices.length && !query.has('selftest') && typeof wizard === 'function') wizard(document.body, () => {});
+    await tablet(devices); fit(); }
   addEventListener('resize', fit);
   if (query.has('selftest') && wall) setTimeout(() => selftest(devices), 800);
   window.demo = {lights, shades, kick, setDay: v => { day = v; kick(); }};

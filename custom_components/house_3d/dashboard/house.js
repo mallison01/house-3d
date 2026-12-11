@@ -498,7 +498,7 @@ function fillTiles(list, devices, here, roomId) {
 let sideTiles = null;        // {key, node}: the device tiles of the place on screen; the side column shows them under Devices
 async function houseView(page, devices, roomId, go) {
   plans ??= Object.fromEntries(await Promise.all(['plan_house', 'plan_property'].map(async n => [n, await (await fetch(`img/${n}.json`)).json()])));
-  glows ??= await (await fetch('img/house/layers.json')).json();
+  glows ??= await fetch('img/house/layers.json').then(r => r.json()).catch(() => ({lights: [], windows: []}));   // a new install has no light renders yet
   const room = CONFIG.rooms.find(r => r.id === roomId) || CONFIG.rooms[0];
   const outside = room.id === 'outside', plan = outside ? plans.plan_property : plans.plan_house;
   const pack = await roomPack(roomId), cam = pack && cameraOf(pack);
