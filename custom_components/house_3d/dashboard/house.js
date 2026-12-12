@@ -484,6 +484,8 @@ function cameraOf(pack) {
 // ---------------- the page ----------------
 // the device tiles of a place: one button per device with its state; tap opens the card, hold flips it
 function fillTiles(list, devices, here, roomId) {
+  here = here.filter(d => !['door', 'motion', 'leak'].includes(d.kind));       // those are listed under Open or Active when they are
+
   const order = ['light', 'fan', 'cover', 'climate', 'tv', 'plug', 'purifier', 'speaker', 'vacuum', 'lock', 'door', 'motion', 'leak', 'camera', 'sensor'];
   const stateOf = d => {
     if (d.kind === 'light') return deviceLight(d).on() ? 'On' : 'Off';
@@ -752,14 +754,25 @@ async function houseView(page, devices, roomId, go) {
     saveLayout(); draw();
   }, true);
   const tiles = () => fillTiles(list, devices, here, roomId);
-  if (!pack || outside) weatherLayer(holder, (ctx, canvas) => {
-    if (pack) return;
+  // rain, snow and fog on every picture: around the house, and a little over the rooms of the top-down plans (the rooms have no roof there)
+  weatherLayer(holder, (ctx, canvas) => {
     const m = root.getScreenCTM(), box = canvas.getBoundingClientRect();
     if (!m) return;
     const k = canvas.width / (box.width || 1);
+    if (pack && !outside) {                           // a room picture: the weather stays outside the room's walls, like the Common Area
+      const pts = (room.rects || []).flatMap(([a, b, c, d]) => [0, 8].flatMap(z => [[a, b], [c, b], [c, d], [a, d]].map(([x, y]) => cam.at(x, y, z))));
+      if (pts.length < 3) return;
+      pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+      const turn = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
+      const half = list => { const h = []; for (const p of list) { while (h.length > 1 && turn(h.at(-2), h.at(-1), p) <= 0) h.pop(); h.push(p); } h.pop(); return h; };
+      [...half(pts), ...half([...pts].reverse())].forEach(([x, y], i) => { const X = (x * m.a + m.e - box.left) * k, Y = (y * m.d + m.f - box.top) * k; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
+      ctx.closePath();
+      return;
+    }
+    if (pack) return;
     for (const [a, b, c, d] of [...CONFIG.commonRects, ...CONFIG.rooms.flatMap(r => r.rects || [])])
       ctx.rect((a * m.a + m.e - box.left) * k, (b * m.d + m.f - box.top) * k, (c - a) * m.a * k, (d - b) * m.d * k);
-  });
+  }, {keep: pack ? 0 : CONFIG.rainOverHouse ?? 0.3});
   holder.append(el('span', {className: 'outsidenow', textContent: outsideText()}));
   draw();
   requestAnimationFrame(draw);                         // once more now that the tiles have taken their space

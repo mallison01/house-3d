@@ -19,7 +19,7 @@ function mapPage(page) {
   const list = el('div', {className: 'panel people'});
   const known = watchedPeople().filter(p => p.lat != null);
   const home = (snap.zones || []).find(z => z.home);
-  let center = home || known[0] || {lat: 0, lon: 0}, zoom = 12, dark = true, trails = true, picked = null;
+  let center = home || known[0] || {lat: 0, lon: 0}, zoom = 12, dark = true, trails = true, picked = null, tab = 'people';
 
   const draw = () => {
     const w = view.clientWidth, h = view.clientHeight;
@@ -58,16 +58,21 @@ function mapPage(page) {
       Object.assign(b.style, {left: x + 'px', top: y + 'px'});
       return b;
     });
-    marks.replaceChildren(...badges, ...known.map((p, i) => {
-      let [x, y] = at(p);
+    // like Home Assistant: a person's picture sits on the map, and someone inside a zone is shown at that zone so it is clear they are there at any zoom
+    const where = p => { const z = (snap.zones || []).find(z => z.name === p.state || (z.home && p.state === 'home')); return z ? {lat: z.lat, lon: z.lon} : p; };
+    const pin = (p, i, track) => {
+      let [x, y] = at(where(p));
       while (placed.some(q => Math.hypot(q[0] - x, q[1] - y) < 34)) x += 36;       // side by side when together
       placed.push([x, y]);
-      const m = el('button', {className: 'person' + (picked === p ? ' on' : ''), textContent: p.name.slice(0, 1), title: `${p.name}: ${whereText(p)}`, onclick: () => fly(p)});
+      const m = el('button', {className: (track ? 'person tracker' : 'person') + (picked === p ? ' on' : ''), title: `${p.name}: ${whereText(p)}`, onclick: () => fly(p)},
+        p.picture ? el('img', {src: p.picture, alt: '', draggable: false}) : track ? iconEl(p.icon || 'mdi:cellphone') : el('b', {textContent: p.name.slice(0, 1)}));
       Object.assign(m.style, {left: x + 'px', top: y + 'px', background: TINTS[i % TINTS.length]});
       return m;
-    }));
+    };
+    marks.replaceChildren(...badges, ...known.map((p, i) => pin(p, i, false)), ...(tab === 'devices' ? (snap.trackers || []).map((p, i) => pin(p, i + 2, true)) : []));
   };
   const fly = p => { picked = p; center = {lat: p.lat, lon: p.lon}; zoom = Math.max(zoom, 15); draw(); people(); };
+  const flyZone = z => { picked = null; center = {lat: z.lat, lon: z.lon}; zoom = Math.max(zoom, 16); draw(); people(); };
   const fitAll = () => {
     picked = null;
     const pts = [...known, ...(home ? [home] : [])];
@@ -107,13 +112,20 @@ function mapPage(page) {
   view.onpointerup = view.onpointercancel = e => fingers.delete(e.pointerId);
   view.onwheel = e => { e.preventDefault(); const r = view.getBoundingClientRect(); zoomBy(-e.deltaY / 300, e.clientX - r.left, e.clientY - r.top); };
 
-  const people = () => list.replaceChildren(el('h3', {textContent: 'People'}), el('div', {className: 'sectiles one'}, ...known.map((p, i) => {
-    const away = home && !isHome(p) ? ` · ${miles(home, p).toFixed(1)} mi from home` : '';
-    const detail = [whereText(p) + away, p.since && 'For ' + since(p.since), p.battery != null && `Battery ${round(p.battery)}%`].filter(Boolean).join(' · ');
-    const item = rsLine(p.name, detail, () => fly(p), picked === p, tileIconFor('people'));
-    item.style.borderLeft = `4px solid ${TINTS[i % TINTS.length]}`;
-    return item;
-  }), ...watchedPeople().filter(p => p.lat == null).map(p => rsLine(p.name, 'No location', null, false, tileIconFor('people')))));
+  // the side list has three tabs like Home Assistant's: People, Devices and Zones
+  const avatar = (p, i) => p.picture ? el('img', {className: 'mapavatar', src: p.picture, alt: ''}) : el('span', {className: 'mapavatar letter', textContent: p.name.slice(0, 1), style: `background:${TINTS[i % TINTS.length]}`});
+  const entry = (p, i, detail, onclick) => { const b = el('button', {className: 'mapitem' + (picked === p ? ' on' : ''), onclick}, avatar(p, i), el('span', {}, el('b', {textContent: p.name}), el('small', {textContent: detail}))); b.style.borderLeft = `4px solid ${TINTS[i % TINTS.length]}`; return b; };
+  const people = () => {
+    const tabs = el('div', {className: 'maptabs'}, ...[['people', 'People'], ['devices', 'Devices'], ['zones', 'Zones']].map(([id, name]) => button(name, () => { tab = id; picked = null; people(); draw(); }, tab === id)));
+    let items;
+    if (tab === 'people') items = [...known.map((p, i) => {
+      const away = home && !isHome(p) ? ` · ${miles(home, p).toFixed(1)} mi from home` : '';
+      return entry(p, i, [whereText(p) + away, p.since && 'For ' + since(p.since), p.battery != null && `Battery ${round(p.battery)}%`].filter(Boolean).join(' · '), () => fly(p));
+    }), ...watchedPeople().filter(p => p.lat == null).map(p => entry(p, 0, 'No location', null))];
+    else if (tab === 'devices') items = (snap.trackers || []).map((p, i) => entry(p, i + 2, [whereText(p), p.since && 'For ' + since(p.since), p.battery != null && `Battery ${round(p.battery)}%`].filter(Boolean).join(' · '), () => fly(p)));
+    else items = (snap.zones || []).map((z, i) => { const b = el('button', {className: 'mapitem'}, el('span', {className: 'mapavatar zoneav'}, iconEl(z.icon || (z.home ? 'mdi:home' : 'mdi:map-marker'))), el('span', {}, el('b', {textContent: z.name}), el('small', {textContent: z.radius ? Math.round(z.radius * 3.281) + ' ft radius' : ''}))); b.onclick = () => flyZone(z); return b; });
+    list.replaceChildren(tabs, el('div', {className: 'maplist'}, ...(items.length ? items : [el('p', {textContent: tab === 'devices' ? 'No trackers report a position.' : 'Nothing here.'})])));
+  };
 
   view.append(tiles, over, marks,
     el('div', {className: 'mapbuttons'}, button('+', () => zoomBy(1)), button('−', () => zoomBy(-1)), button('Everyone', fitAll),

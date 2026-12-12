@@ -56,14 +56,14 @@ function roomSections(roomId, devices) {
     return id && {d, text: reading(id), hot: d.kind === 'motion' ? activeNow(d) : S(id).state === 'on'};
   }).filter(Boolean);
   const garageDoor = (roomId === 'garage' || whole || outsideRoom) && devices.find(d => d.entities.includes(CONFIG.garageDoor));
-  const status = whole ? watched.filter(w => w.hot) : watched;
-  const garageUp = S(CONFIG.garageDoor).state !== 'closed';        // on the whole house it is listed only while it is open, like everything else there
-  const statusTitle = whole ? 'Open or Active' : 'Doors and Sensors';
+  const status = watched.filter(w => w.hot);                 // every place lists only what is open or active right now, the way the whole house does
+  const garageUp = S(CONFIG.garageDoor).state !== 'closed';        // listed only while it is open, like everything else there
+  const statusTitle = 'Open or Active';
   const statusParts = cardParts(roomId, 'status', [
-    ...(garageDoor && (!whole || garageUp) ? [{key: garageDoor.id, name: 'Garage Door', node: rsLine('Garage Door', S(CONFIG.garageDoor).state === 'closed' ? 'Closed' : 'Open', e => deviceCard(garageDoor, e.clientX, e.clientY), S(CONFIG.garageDoor).state !== 'closed')}] : []),
+    ...(garageDoor && garageUp ? [{key: garageDoor.id, name: 'Garage Door', node: rsLine('Garage Door', S(CONFIG.garageDoor).state === 'closed' ? 'Closed' : 'Open', e => deviceCard(garageDoor, e.clientX, e.clientY), S(CONFIG.garageDoor).state !== 'closed')}] : []),
     ...status.slice(0, 8).map(w => ({key: w.d.id, name: nameOf(w.d), node: rsLine(nameOf(w.d).replace(/ (Sensor|Door Sensor)$/, ''), w.text, e => deviceCard(w.d, e.clientX, e.clientY), w.hot)}))], devices, deviceLine, () => true,
     [...(garageDoor ? [{key: garageDoor.id, name: 'Garage Door'}] : []), ...watched.map(w => ({key: w.d.id, name: nameOf(w.d)}))]);
-  if ((garageDoor && (!whole || garageUp)) || status.length || statusParts.extra.length) add('status', statusTitle, rsSection(statusTitle, ...statusParts.all), statusParts.edit);
+  if ((garageDoor && garageUp) || status.length || statusParts.extra.length) add('status', statusTitle, rsSection(statusTitle, ...statusParts.all), statusParts.edit);
   const applianceLine = a => { const s = applianceState(a); return {key: a.name, name: a.name, node: rsLine(a.name, `${s.text} · door ${s.open ? 'open' : 'shut'}`, null, s.kind === 'done' || s.kind === 'run', a.icon || tileIconFor('appliances'))}; };
   if (whole || roomId === 'laundry') {
     const parts = cardParts(roomId, 'appliances', (whole ? CONFIG.appliances : CONFIG.appliances.slice(1)).map(applianceLine), devices);
@@ -74,6 +74,6 @@ function roomSections(roomId, devices) {
   const cameras = here.filter(d => d.kind === 'camera');
   const camParts = cardParts(roomId, 'cameras', cameras.slice(0, 8).map(d => ({key: d.id, name: d.name, node: cameraTile(d)})), devices, cameraTile, d => d.kind === 'camera', cameras.map(d => ({key: d.id, name: d.name})));
   if (cameras.length || camParts.extra.length) add('cameras', 'Cameras', rsSection('Cameras', el('div', {className: 'rscams'}, ...camParts.all)), camParts.edit);
-  if (sideTiles && sideTiles.key === roomId) add('tiles', 'Devices', rsSection('Devices', sideTiles.node));
+  if (sideTiles && sideTiles.key === roomId) { const sec = rsSection('Devices', sideTiles.node); sec.classList.add('devsec'); add('tiles', 'Devices', sec); }
   return out;
 }

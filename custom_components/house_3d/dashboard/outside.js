@@ -33,7 +33,7 @@ function outsideText() {
 }
 
 // Draw over a picture. indoors(ctx) adds the shapes of the rooms to the current path, so nothing rains inside.
-function weatherLayer(host, indoors, {tint = false} = {}) {
+function weatherLayer(host, indoors, {tint = false, keep = 0} = {}) {
   const canvas = el('canvas', {className: 'weatherfx'});
   host.append(canvas);
   const ctx = canvas.getContext('2d');
@@ -77,7 +77,7 @@ function weatherLayer(host, indoors, {tint = false} = {}) {
     // take the weather back off the rooms; at night they keep only a little of the dimming
     ctx.save();
     ctx.globalCompositeOperation = 'destination-out';
-    ctx.beginPath(); indoors(ctx, canvas); ctx.fillStyle = '#000'; ctx.fill();
+    ctx.beginPath(); indoors(ctx, canvas); ctx.fillStyle = `rgba(0,0,0,${1 - keep})`; ctx.fill();
     ctx.restore();
     if (tint) inside(() => fill(`rgba(6,11,34,${(1 - o.light) * 0.2})`));
     const busy = count || o.storm || flash > 0;

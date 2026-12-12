@@ -212,7 +212,7 @@ function v3FloorLight(st, THREE, devices, night) {
       const g = c.getContext('2d'), grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
       grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(0.3, 'rgba(255,255,255,.45)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
       g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
-      sprite = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending}));       // seen over the cabinets that hide the counter from above
+      sprite = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending}));       // hidden by walls, so a light never glows through one
       sprite.renderOrder = 3; st.scene.add(sprite); st.halos.set(h.key, sprite);
     }
     sprite.position.set(h.x, h.y, h.z); sprite.scale.set(size, size, 1);

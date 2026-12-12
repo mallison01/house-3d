@@ -991,3 +991,37 @@ body.tablet:not(.phone):not(.sidehidden)[data-view=rooms] .v3edit { right: 366px
 .vwrap { display: flex; flex-direction: column; }
 /* the 3D page's two rows of buttons sit above the side column, which starts below them */
 body.tablet:not(.phone)[data-page=view3d] #side { top: 104px; }
+
+/* side column: clock, people and the sections stay put; only the Devices list scrolls, and a column that is still too long scrolls with a slim bar */
+body.tablet:not(.phone) #side { overflow: hidden; bottom: 140px; }
+body.tablet:not(.phone) #sidebody { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #5a6680 transparent; padding-right: 2px; }
+body.tablet:not(.phone) #sidebody > .devsec { flex: 1 1 auto; min-height: 170px; display: flex; flex-direction: column; overflow: hidden; }
+body.tablet:not(.phone) #sidebody > .devsec .tiles { flex: 1; min-height: 0; max-height: none; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #5a6680 transparent; }
+#sidebody::-webkit-scrollbar, .devsec .tiles::-webkit-scrollbar { width: 7px; }
+#sidebody::-webkit-scrollbar-thumb, .devsec .tiles::-webkit-scrollbar-thumb { background: #5a6680; border-radius: 4px; }
+#sidebody::-webkit-scrollbar-track, .devsec .tiles::-webkit-scrollbar-track { background: transparent; }
+body.tablet.editing:not(.phone) #side { bottom: 88px; }
+/* the 3D buttons flow as one set, wrapping as needed */
+.v3d .v3bar .v3rooms, .v3d .v3bar .v3tools { display: contents; }
+.v3d .v3bar { gap: 5px; }
+
+/* weather cards: text that stays readable over the graph behind it */
+.wtile > .head, .wtile > b, .wtile > small { -webkit-text-stroke: .6px rgba(0, 0, 0, .75); paint-order: stroke fill; text-shadow: 0 0 5px #000, 0 1px 2px #000, 0 0 10px #000b; }
+.wtile > b { color: #fff; }
+.wtile .spark { opacity: .5; height: 36px; }
+
+/* map: people, devices and zones as in Home Assistant */
+.map .person { overflow: hidden; display: grid; place-items: center; }
+.map .person img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.map .person.tracker { background-color: #1b2638 !important; }
+.map .person .ic svg { width: 18px; height: 18px; fill: #fff; }
+.maptabs { display: flex; gap: 6px; padding-bottom: 8px; }
+.maptabs button { flex: 1; }
+.maplist { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: #5a6680 transparent; }
+.mapitem { display: flex; align-items: center; gap: 10px; text-align: left; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,.055); border: 1px solid rgba(255,255,255,.09); }
+.mapitem.on { background: #26324a; }
+.mapitem span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.mapitem small { color: #aab3c5; font-size: 12px; }
+.mapavatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; display: grid; place-items: center; font-weight: 700; color: #fff; }
+.mapavatar.zoneav { background: #1b2638; border: 1.5px solid #4dabf7; }
+.mapavatar .ic svg { width: 22px; height: 22px; fill: #cfe6ff; }

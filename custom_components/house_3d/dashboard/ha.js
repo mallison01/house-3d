@@ -23,9 +23,10 @@ async function haSnapshot() {
   for (const [id, s] of Object.entries(hass.states)) states[id] = flat(s);
   const people = Object.entries(hass.states).filter(([id]) => id.startsWith('person.')).map(([id, s]) => {
     const a = s.attributes, src = a.source && hass.states[a.source];
-    return {id, name: a.friendly_name || id, state: s.state, lat: a.latitude ?? null, lon: a.longitude ?? null, accuracy: a.gps_accuracy ?? null, since: s.last_changed,
+    return {id, name: a.friendly_name || id, state: s.state, lat: a.latitude ?? null, lon: a.longitude ?? null, accuracy: a.gps_accuracy ?? null, since: s.last_changed, picture: a.entity_picture || null,
       battery: src?.attributes?.battery_level ?? null, trail: a.latitude != null ? [[a.latitude, a.longitude]] : []};
   });
+  const trackers = trackersFrom(hass.states);
   const zones = Object.entries(hass.states).filter(([id]) => id.startsWith('zone.')).map(([id, s]) => ({id, name: s.attributes.friendly_name, lat: s.attributes.latitude, lon: s.attributes.longitude, radius: s.attributes.radius, icon: s.attributes.icon}));
   // which area every entity belongs to (entity's own area, else its device's)
   const areas = {}, remotes = {};       // remotes: media player -> {remote entity on the same device, integration}, for the TV remote buttons
@@ -38,7 +39,7 @@ async function haSnapshot() {
       if (r) remotes[e.entity_id] = {remote: r.entity_id, platform: r.platform};
     }
   } catch (e) { console.warn('House 3D: could not read the area list', e); }
-  const snapshot = {states, people, zones, areas, remotes, taken: new Date().toLocaleTimeString('en-US'), forecast: {hourly: [], daily: []}, calendars: [], users: [], history: {}, wx: {hours: [], days: []},
+  const snapshot = {states, people, zones, trackers, areas, remotes, taken: new Date().toLocaleTimeString('en-US'), forecast: {hourly: [], daily: []}, calendars: [], users: [], history: {}, wx: {hours: [], days: []},
     energy: {prefs: null, hours: {}, days: {}, power: {}}, weatherDash: {views: []}, smokerDash: {views: []}};
   snapshot.users = [{name: hass.user.name, admin: hass.user.is_admin}];       // the HA login decides who may use Edit
   await haForecast(snapshot);
@@ -149,10 +150,17 @@ function haSync() {
     setTimeout(() => requestAnimationFrame(() => { haQueued = false; haAt = Date.now(); refreshPeople(); changed(); }), Math.max(0, haAt + (CONFIG.redrawMs ?? 600) - Date.now()));
   }
 }
+// phones, cars and other trackers that report a position, apart from the people they belong to (the Devices tab of the map)
+function trackersFrom(states) {
+  const owned = new Set(Object.values(states).filter(s => s.entity_id?.startsWith('person.')).flatMap(s => s.attributes.device_trackers || []));
+  return Object.entries(states).filter(([id, s]) => id.startsWith('device_tracker.') && !owned.has(id) && s.attributes.latitude != null)
+    .map(([id, s]) => ({id, name: s.attributes.friendly_name || id, state: s.state, lat: s.attributes.latitude, lon: s.attributes.longitude, since: s.last_changed, picture: s.attributes.entity_picture || null, icon: s.attributes.icon, battery: s.attributes.battery_level ?? null}));
+}
 function refreshPeople() {
+  if (snap.trackers) snap.trackers = trackersFrom(HA.hass.states);
   for (const p of snap.people || []) {
     const s = HA.hass.states[p.id]; if (!s) continue;
-    Object.assign(p, {state: s.state, lat: s.attributes.latitude ?? null, lon: s.attributes.longitude ?? null, since: s.last_changed});
+    Object.assign(p, {picture: s.attributes.entity_picture || p.picture, state: s.state, lat: s.attributes.latitude ?? null, lon: s.attributes.longitude ?? null, since: s.last_changed});
   }
 }
 // the panel calls this each time Home Assistant hands it a new hass object

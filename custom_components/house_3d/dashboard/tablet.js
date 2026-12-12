@@ -39,7 +39,7 @@ async function tablet(devices) {
   const commonDevices = () => {
     const list = el('div', {className: 'tiles'});
     fillTiles(list, devices, devicesIn(devices, 'common').filter(d => d.kind !== 'light' && roomKeyOf(d) === 'common'), 'common');
-    return {id: 'tiles', name: 'Devices', node: box('rs', el('h4', {textContent: 'Devices'}), list)};
+    return {id: 'tiles', name: 'Devices', node: box('rs devsec', el('h4', {textContent: 'Devices'}), list)};
   };
   const go = goPage = async id => {
     closePop();
@@ -332,12 +332,26 @@ async function tablet(devices) {
   const redrawQuiet = () => redrawPlan?.watch ? redrawPlan.watch() : redrawPlan?.();       // the 3D house follows changes without being rebuilt
   watchers.push(status, redrawQuiet, () => drawSide());
 
+  // one live button for the shades: shows how many are open and opens a card with every group
+  function shadesButton() {
+    const all = () => shadeGroups().at(-1)[1], position = i => S(i).current_position ?? (S(i).state === 'closed' ? 0 : 100);
+    const label = () => { const ids = all().filter(i => snap.states[i]), open = ids.filter(i => position(i) > 0).length; return ids.length ? `🪟 Shades · ${open === 0 ? 'All Closed' : open === ids.length ? 'All Open' : open + ' of ' + ids.length + ' Open'}` : '🪟 Shades'; };
+    const b = el('button', {className: 'big shades', textContent: label(), onclick: e => card(e.clientX, e.clientY, 'Shades', (body, redraw) => {
+      for (const [name, ids] of shadeGroups()) {
+        const set = p => { ids.forEach(i => put(i, {state: p ? 'open' : 'closed', current_position: p})); };
+        const avg = Math.round(ids.reduce((a, i) => a + position(i), 0) / ids.length);
+        body.append(el('b', {textContent: name}), row(button('Open', () => { set(100); redraw(); }, avg === 100), button('Closed', () => { set(0); redraw(); }, avg === 0)), slider('Position', avg, set, 0));
+      }
+    })});
+    watchers.push(() => { b.textContent = label(); });
+    return b;
+  }
   const press = name => { [...document.querySelectorAll('aside button')].find(b => b.textContent === name).click(); commit(); };
   const scene = (text, name = text) => el('button', {className: 'big', textContent: text, onclick: () => press(name)});
   blocks = {
     weather, hvac, chores, smoker: smoking,
     cam: camBlock,
-    scenes: el('div', {className: 'grid'}, scene('Shades Open', 'All Open'), scene('Shades Closed', 'All Closed')),
+    scenes: shadesButton(),
   };
   side.append(el('div', {className: 'clockline'}, time, date), people, sideBody);
 

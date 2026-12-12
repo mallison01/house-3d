@@ -408,7 +408,7 @@ async function room() {
       const open = d.kind === 'door' && !/Dishwasher/.test(d.name) && (on(['door', 'window', 'opening']) || (test.door && d.name === 'Back Door Sensor'));
       const wet = d.kind === 'leak' && (on(['moisture']) || test.leak);
       const [x, y] = d.points[0];
-      if (motion) shape('polygon', 'ring', circle(x, y, 0.1, 55));
+      // motion is not drawn on the picture; it shows in the side column under Open or Active
       const t = temperature(d);
       let text = '';
       if (d.kind === 'climate' && t) text = `🌡️ ${Math.round(t.state)}°`;
