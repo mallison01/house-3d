@@ -306,7 +306,7 @@ function weatherPage(page) {
 
   // the front yard, big enough to see without opening it
   const picture = el('img', {src: 'img/cam_front_yard.jpg', alt: ''});     // 16:9, shown whole
-  const camera = el('button', {className: 'camcard', onclick: () => sheet('Front Yard', el('img', {src: picture.src, className: 'full'}), el('p', {textContent: 'Live video in the real dashboard.'}))},
+  const camera = el('button', {className: 'camcard', onclick: () => sheet('Front Yard', ...liveCamera('front_yard', 'Front Yard'))},
     picture, el('span', {textContent: 'Front Yard'}));
 
   const radar = walkCards(snap.weatherDash || {}, [], c => c.type === 'iframe')[0];

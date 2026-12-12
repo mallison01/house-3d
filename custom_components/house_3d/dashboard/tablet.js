@@ -303,7 +303,7 @@ async function tablet(devices) {
   const picture = el('img', {alt: 'Camera'});
   const camTabs = el('div', {className: 'row3'}), camBlock = el('div', {className: 'card cam'}, picture, camTabs);
   const view = i => { camera = i; picture.dataset.cam = camItems[i].cam; picture.src = camUrl(camItems[i].cam); [...camTabs.children].forEach((t, k) => t.classList.toggle('on', k === i)); };
-  picture.onclick = () => sheet(camItems[camera].name, el('img', {src: picture.src, 'data-cam': camItems[camera].cam, className: 'full'}), el('p', {textContent: 'Live video in the real dashboard.'}));
+  picture.onclick = () => sheet(camItems[camera].name, ...liveCamera(camItems[camera].cam, camItems[camera].name));
   const drawCam = () => {
     const parts = cardParts('common', 'cam', CONFIG.cameras.map(([id, name]) => ({key: id, name, node: {id, name, cam: id, src: camUrl(id)}})), devices,
       d => { const cam = d.entities.find(e => e.startsWith('camera.')).slice(7); return {id: d.id, name: d.name, cam, src: camUrl(cam)}; }, d => d.kind === 'camera');

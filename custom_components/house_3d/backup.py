@@ -63,12 +63,17 @@ def _make(hass: HomeAssistant, data: dict, reason: str, label: str) -> str:
                 if f.is_file() and not f.name.endswith(".part"):
                     z.write(f, "media/" + f.name)
                     manifest["files"] += 1
+        # everything the page would show from img/: the owner's own pictures over the bundled ones (a build with only placeholders adds none of its own)
         pics = Path(hass.config.path(PICTURES_DIR))
-        if pics.exists():
-            for f in sorted(pics.rglob("*")):
+        bundled = HERE / "dashboard" / "img"
+        own = {f.relative_to(pics).as_posix(): f for f in pics.rglob("*") if f.is_file()} if pics.exists() else {}
+        if bundled.exists() and not (bundled / ".placeholder").exists():
+            for f in bundled.rglob("*"):
                 if f.is_file():
-                    z.write(f, "pictures/" + f.relative_to(pics).as_posix())
-                    manifest["pictures"] = manifest.get("pictures", 0) + 1
+                    own.setdefault(f.relative_to(bundled).as_posix(), f)
+        for rel, f in sorted(own.items()):
+            z.write(f, "pictures/" + rel)
+        manifest["pictures"] = len(own)
         z.writestr("manifest.json", json.dumps(manifest))
     buf.replace(folder / name)
     return name

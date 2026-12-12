@@ -3,7 +3,9 @@
 .sheet { width: min(900px, 94vw); max-height: 94vh; overflow: auto; background: #171c25; border: 1px solid #3a4254; border-radius: 18px; padding: 18px; }
 .sheethead { display: flex; justify-content: space-between; align-items: center; }
 .sheet h3 { margin: 0 0 8px; font-size: 22px; }
-.sheet img.full { width: 100%; border-radius: 10px; }
+.sheet img.full, .sheet video.full { width: 100%; border-radius: 10px; }
+.sheet video.full { aspect-ratio: 16 / 9; background: #000; object-fit: contain; }
+.sheet video[hidden], .sheet img[hidden] { display: none; }
 button.big { min-height: 40px; font-size: 14px; border-radius: 12px; }
 button.warn { background: #b4531a; border-color: #ffc08a; }
 .pop { position: fixed; z-index: 30; width: 300px; max-height: 94vh; overflow: auto; padding: 14px; border-radius: 14px; background: #171b22fa; border: 1px solid #4a5262; box-shadow: 0 8px 28px #000c; }

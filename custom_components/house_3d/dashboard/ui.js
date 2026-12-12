@@ -274,16 +274,8 @@ function deviceControls(body, d, redraw) {
 }
 
 function cameraView(d) {
-  const picture = el('img', {src: camUrl(d.entities.find(e => e.startsWith('camera.')).slice(7)), 'data-cam': d.entities.find(e => e.startsWith('camera.')).slice(7), className: 'full', alt: d.name});
-  const camId = d.entities.find(e => e.startsWith('camera.')), live = HA && /camera_proxy\//.test(camUrl(camId.slice(7)));
-  const note = el('p', {textContent: HA ? 'Still picture, refreshed every 10 seconds.' : `Still picture from ${snap.taken}.`});
-  picture.onerror = () => { picture.remove(); note.textContent = 'This camera would not give a picture right now.'; };
-  const toggle = live ? button('Watch Live', () => {
-    const watching = picture.dataset.live === '1';
-    if (watching) { picture.dataset.live = ''; picture.dataset.cam = camId.slice(7); picture.src = camUrl(camId.slice(7)); toggle.textContent = 'Watch Live'; note.textContent = 'Still picture, refreshed every 10 seconds.'; }
-    else { picture.dataset.live = '1'; delete picture.dataset.cam; picture.src = camUrl(camId.slice(7)).replace('camera_proxy/', 'camera_proxy_stream/'); toggle.textContent = 'Back to Stills'; note.textContent = 'Live video (a few seconds behind).'; }
-  }) : null;
-  sheet(d.name, picture, note, ...(toggle ? [toggle] : []));
+  const camId = d.entities.find(e => e.startsWith('camera.')).slice(7);
+  sheet(d.name, ...liveCamera(camId, d.name));          // live video starts at once (livecam.js); stills in the mock
 }
 
 // ---------------- appliances ----------------

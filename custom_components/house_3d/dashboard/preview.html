@@ -74,7 +74,7 @@
 <script>
 // scripts load in this order; inside Home Assistant they carry ?v= so a new version is never served from the browser cache
 const V = new URLSearchParams(location.search).get('v');
-for (const s of ["ha", "config", "icons", "ui", "controls", "picker", "edit", "map", "charts", "weather", "calendar", "energy", "smoker", "roomside", "sidebar", "outside", "auth", "model", "parity", "occlude3d", "props3d", "walk3d", "view3d", "widgets", "house", "pages", "alerts", "backup", "setup", "tablet"]) document.write(`<script src="${s}.js${V ? '?v=' + V : ''}"><\/script>`);
+for (const s of ["ha", "config", "icons", "ui", "livecam", "controls", "picker", "edit", "map", "charts", "weather", "calendar", "energy", "smoker", "roomside", "sidebar", "outside", "auth", "model", "parity", "occlude3d", "props3d", "walk3d", "view3d", "widgets", "house", "pages", "alerts", "backup", "setup", "tablet"]) document.write(`<script src="${s}.js${V ? '?v=' + V : ''}"><\/script>`);
 </script>
 <script>
 const $ = s => document.querySelector(s);

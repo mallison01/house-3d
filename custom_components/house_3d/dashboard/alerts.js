@@ -135,7 +135,7 @@ function snooze(a, minutes) { alertStore.d.snooze[a.key] = nowMs() + minutes * 6
 function alertPopup(a) {
   const camera = a.rule?.camera ? a.rule.camera.replace(/^camera\./, '') : '';
   const picture = camera ? [el('img', {src: camUrl(camera), 'data-cam': camera, className: 'full', alt: a.title, onclick: () => cameraView({id: camera, name: a.title, entities: [a.rule.camera]})}),
-    el('small', {textContent: 'Tap the picture for the full camera. Live video in the real dashboard.'})] : [];
+    el('small', {textContent: 'Tap the picture to watch the camera live.'})] : [];
   const box = sheet(a.title, el('p', {className: 'alertmsg', textContent: a.message}),
     row(button('Acknowledge', () => { acknowledge(a); box.remove(); }, true, 'big'), button('Snooze 15 Min', () => { snooze(a, 15); box.remove(); })), ...picture);
   box.classList.add('alertpop'); box.style.setProperty('--c', sevColor(a.severity));
