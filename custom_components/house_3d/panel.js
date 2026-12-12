@@ -15,13 +15,14 @@ class House3DPanel extends HTMLElement {
     if (this._built || !this._app || !this._hass) return;    // the page needs hass the moment it starts
     this._built = true;
     const v = await fetch(`${this._app}/version.txt?t=${Date.now()}`, {cache: 'no-store'}).then(r => r.ok ? r.text() : '').catch(() => '');
-    this.style.cssText = 'display:block;height:100%;width:100%';
+    // the frame fills this box; the box takes the whole height Home Assistant gives it, or the window height if the page around it gives none
+    this.style.cssText = 'display:block;position:relative;height:100%;min-height:100vh;min-height:100dvh;width:100%';
     const q = new URLSearchParams(location.search);
     const kiosk = q.has('kiosk') || localStorage.getItem('house3d.kiosk') === '1';      // the address, or the switch on the Setup page (kept per browser)
     const phone = matchMedia('(max-width: 700px)').matches;
     const mode = q.has('phone') ? 'phone' : phone ? 'phone' : 'tablet';
     const frame = document.createElement('iframe');
-    frame.style.cssText = 'border:0;width:100%;height:100%;display:block;background:#0b0d11';
+    frame.style.cssText = 'border:0;position:absolute;inset:0;width:100%;height:100%;display:block;background:#0b0d11';
     frame.allow = 'fullscreen';
     frame.src = `${this._app}/preview.html?${mode}${kiosk ? '&kiosk' : ''}${q.has('selftest') ? '&selftest' : ''}${v ? '&v=' + encodeURIComponent(v.trim()) : ''}`;
     this._frame = frame;
