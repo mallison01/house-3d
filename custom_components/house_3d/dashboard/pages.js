@@ -101,7 +101,7 @@ function mediaPage(page) {
     const strip = el('div', {className: 'devices'}, ...CONFIG.media.map(d => el('button', {className: d === m ? 'sel' : '', onclick: () => { mediaPick = d.name; find = ''; draw(); }},
       screenArt(d), el('b', {textContent: d.name}), el('small', {textContent: `${d.where} · ${isOn(player(d)) ? 'On' : S(player(d)).state === 'unavailable' ? 'Unavailable' : 'Off'}`}))));
     const sent = el('small', {textContent: s.state === 'unavailable' ? 'Not responding right now (probably off).' : ''});
-    const key = (text, what, cls = '') => button(text, () => sent.textContent = 'Would send: ' + what, false, cls);
+    const key = remoteKey(id, sent);
     const power_ = button('⏻  ' + (on ? 'Turn Off' : 'Turn On'), () => { put(id, {state: on ? 'off' : 'on'}); draw(); }, on, 'powerbig');
     const left = box('now', screenArt(m), power_, el('span', {textContent: 'Volume'}), volume(id), sent);
     const middle = box('remote popbody',

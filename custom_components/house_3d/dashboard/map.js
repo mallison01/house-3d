@@ -31,8 +31,9 @@ function mapPage(page) {
     const x0 = Math.floor((cx - w / 2) / size), y0 = Math.floor((cy - h / 2) / size);
     for (let x = x0; x * size < cx + w / 2; x++) for (let y = y0; y * size < cy + h / 2; y++) {
       if (y < 0 || y >= 2 ** z) continue;
-      const src = `https://tile.openstreetmap.org/${z}/${((x % 2 ** z) + 2 ** z) % 2 ** z}/${y}.png`;
-      const img = tiles.querySelector(`[data-src="${src}"]`) || el('img', {src, alt: '', draggable: false});
+      const src = (CONFIG.mapTiles || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png').replace('{z}', z).replace('{x}', ((x % 2 ** z) + 2 ** z) % 2 ** z).replace('{y}', y);
+      // OpenStreetMap refuses pictures that arrive without saying which site asks; Home Assistant's pages send none, so each tile says so itself
+      const img = tiles.querySelector(`[data-src="${src}"]`) || el('img', {src, alt: '', draggable: false, referrerPolicy: 'origin'});
       img.dataset.src = src;
       Object.assign(img.style, {left: x * size - cx + w / 2 + 'px', top: y * size - cy + h / 2 + 'px', width: size + 0.5 + 'px', height: size + 0.5 + 'px'});
       imgs.push(img);

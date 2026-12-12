@@ -305,7 +305,17 @@ const fixtureShown = d => d.show === true || (d.show == null && !!layout.showAll
 // Is a device's button on the map? Sensors are left off unless asked for; single lights show only when Show Every Light Button is on
 const OFF_KINDS = ['sensor', 'motion', 'leak', 'door'];
 // A hidden leak, motion or door sensor pops up on the map while it is active (door open), unless that device is set to Hide. Appliance doors stay quiet
-const alerting = d => d.show !== false && ['motion', 'leak', 'door'].includes(d.kind) && !/dishwasher|washer|dryer/i.test(d.name) && d.entities.some(e => e.startsWith('binary_sensor.') && S(e).state === 'on');
+// A sensor that flips on and off all the time stays shown for CONFIG.motionHoldSec after it last fired, so its button does not blink.
+const heldUntil = {};
+let heldTimer = 0;
+const alerting = d => {
+  if (d.show === false || !['motion', 'leak', 'door'].includes(d.kind) || /dishwasher|washer|dryer/i.test(d.name)) return false;
+  const now = Date.now(), hold = (CONFIG.motionHoldSec ?? 20) * 1000;
+  if (d.entities.some(e => e.startsWith('binary_sensor.') && S(e).state === 'on')) { heldUntil[d.id] = now + hold; return true; }
+  if (!(heldUntil[d.id] > now)) return false;
+  clearTimeout(heldTimer); heldTimer = setTimeout(() => changed(), heldUntil[d.id] - now + 50);       // look again when the hold runs out
+  return true;
+};
 const onMap = d => d.show === true || (d.show == null && (isFixture(d) ? !!layout.showAll : !OFF_KINDS.includes(d.kind) || alerting(d)));
 const MARK_AT = {common: [950, 520], outside: [660, 1185]};
 let zoneDraw = null;                                                                   // {z, key} while the owner clicks out the corners of a polygon area
@@ -487,13 +497,15 @@ function fillTiles(list, devices, here, roomId) {
   const natural = [...here].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
   tileItems = () => natural.map(d => ({id: d.id, name: nameOf(d)}));
   tileKey = 'tiles:' + roomId;
-  list.replaceChildren(...arranged(natural.map(d => ({id: d.id, d})), orderOf(tileKey)).map(x => x.d).map(d => {
+  const fresh = el('div');
+  fresh.append(...arranged(natural.map(d => ({id: d.id, d})), orderOf(tileKey)).map(x => x.d).map(d => {
     const state = stateOf(d);
     const tile = el('button', {className: 'tile' + (/On|^Open$/.test(state) ? ' on' : '')},
       iconEl(d.icon || (fanLight(d) ? ICONS.light : filterFan(d) ? '💨' : ICONS[d.kind] || '•'), undefined, /On|^Open$/.test(state)), el('span', {textContent: nameOf(d).replace(/ (Sensor|Bulb)$/, '')}), el('b', {textContent: state}));
     pressable(tile, e => deviceCard(d, e.clientX, e.clientY), quickToggle(d, devices));
     return tile;
   }));
+  if (fresh.innerHTML !== list.innerHTML) list.replaceChildren(...fresh.childNodes);       // unchanged tiles are left alone
 }
 let sideTiles = null;        // {key, node}: the device tiles of the place on screen; the side column shows them under Devices
 async function houseView(page, devices, roomId, go) {
@@ -546,12 +558,14 @@ async function houseView(page, devices, roomId, go) {
     const hole = room.rects.map(([a, b, c, d]) => `M${a - 6},${b - 6}H${c + 6}V${d + 6}H${a - 6}Z`).join('');
     svg('path', {d: `M${plan.x0},${plan.y0}h${plan.w}v${plan.h}h${-plan.w}Z${hole}`, class: 'dim', 'fill-rule': 'evenodd'}, root);
   }
-  const layer = svg('g', {}, root);
+  let layer = svg('g', {}, root);
   const placed = [];
+  // Every redraw is built off to the side first; if it comes out exactly as what is on screen, the screen is left alone (no blink, hover and taps stay put)
   const draw = drawNow = () => {
     if (!holder.isConnected) return;                        // the page was left (a late refresh must not draw into nothing)
     here = everyHere().filter(d => !grouped().has(d.id));
-    layer.replaceChildren();
+    const shownLayer = layer;
+    layer = svg('g', {});
     const box = holder.getBoundingClientRect();
     const unit = Math.max(view[2] / box.width, view[3] / box.height) || 1;       // plan units per screen pixel
     relight();
@@ -722,6 +736,9 @@ async function houseView(page, devices, roomId, go) {
     if (pack && (room.id === 'house' || room.id === 'laundry'))
       applianceTags(layer, unit, cam, room.id === 'laundry' ? ['Washer', 'Dryer'] : ['Dishwasher', 'Washer', 'Dryer'], room.id === 'house' ? 8.5 : 11.5, draw);
     if (room.rects || outside) tiles();
+    if (shownLayer.isConnected && shownLayer.innerHTML === layer.innerHTML) layer = shownLayer;
+    else if (shownLayer.isConnected) shownLayer.replaceWith(layer);
+    else root.append(layer);
   };
   root.addEventListener('click', e => {                   // drawing a polygon area: every tap on the picture adds a corner
     if (!editing || !zoneDraw || zoneDraw.key !== (outside ? 'outside' : room.id)) return;

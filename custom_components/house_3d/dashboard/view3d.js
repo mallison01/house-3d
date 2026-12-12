@@ -34,7 +34,7 @@ async function view3dPage(page, devices = [], redrawSetter = null) {
     if (!st || st.file !== v3File()) {
       if (st) { st.renderer.dispose(); st.controls.dispose(); }
       const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true});
-      renderer.setPixelRatio(v3Low() ? 1 : Math.min(devicePixelRatio, 1.5));
+      renderer.setPixelRatio(v3Low() ? 1 : Math.min(devicePixelRatio, navigator.maxTouchPoints > 0 ? (CONFIG.view3d.pixelRatioTouch ?? 1) : (CONFIG.view3d.pixelRatioMax ?? 1.5)));
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 0.5, 2000);
@@ -371,6 +371,9 @@ function view3dEditor(redraw) {
     num('Light Strength', 'lightStrength', 0, 5, 'How strongly lit lights brighten the floor.'),
     field('Hide Buttons Behind Walls', choice([[false, 'Off'], [true, 'On']], cfg().hideBehind !== false, v => set('hideBehind', v)), 'A button behind a wall, a floor or a piece of furniture is hidden, in every view, with the roof on or off. Buttons show wherever they can really be seen, for example through a doorway.'),
     num('Wall Allowance', 'occludeSlackFt', 0, 10, 'Feet a button may sit inside or beside a surface before it counts as hidden. Raise it if buttons on walls or ceilings disappear.'),
+    num('Wall Test Interval', 'occludeEveryMs', 0, 2000, 'Milliseconds between hidden-button checks while you move the camera. Higher is smoother on a slow screen.'),
+    num('Sharpness on Touch Screens', 'pixelRatioTouch', 0.5, 3, 'Drawing detail on tablets and phones (1 is fastest, 2 is sharpest). Reload the page after changing it.'),
+    num('Sharpness on Computers', 'pixelRatioMax', 0.5, 3, 'The most drawing detail used on a computer screen. Reload the page after changing it.'),
     num('Wall Test Detail', 'occludeScale', 0.05, 1, 'Size of the hidden-button test picture as a fraction of the screen. Lower is faster, higher is more exact.'),
     field('Devices Shown', choice([[true, 'Only This Room'], [false, 'Everywhere']], cfg().onlyRoom === true, v => set('onlyRoom', v)), 'Everywhere shows every button that can be seen. Only This Room limits a room view to that room\'s buttons.'),
     field('Snap to Surfaces', choice([[false, 'Off'], [true, 'On']], cfg().snap !== false, v => set('snap', v)), 'While you drag a button in Edit, it sticks to the wall, floor, ceiling or fixture under your finger and remembers that height.'),

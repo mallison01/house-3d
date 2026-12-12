@@ -7,13 +7,17 @@ function v3Occlusion(st, THREE) {
   if (!o.mat) o.mat = new THREE.MeshDepthMaterial({depthPacking: THREE.RGBADepthPacking});
   if (!o.glass) { o.glass = []; st.model.traverse(m => { if (m.isMesh && [].concat(m.material).some(x => x.transparent || x.opacity < 0.95)) o.glass.push(m); }); }
   const unpack = (r, g, b) => r / 256 + g / 65536 + b / 16777216;            // three.js RGBA depth packing in this version: the red byte holds the coarse part, 0..1
-  const update = () => {
+  const update = (force = false) => {
     const w = st.canvas.clientWidth, h = st.canvas.clientHeight, scale = cfg().occludeScale || 0.25;
     if (!w || !h) return false;
     const tw = Math.max(32, Math.round(w * scale)), th = Math.max(32, Math.round(h * scale)), cam = st.camera;
     const key = cam.matrixWorld.elements.map(n => n.toFixed(3)).join() + (st.roof?.visible ? 'r' : '-') + tw + 'x' + th;
     if (key === o.key) return true;
-    o.key = key;
+    // while the camera is moving, the hidden-button picture is redone at most every occludeEveryMs (it costs a second drawing of the house); it catches up when the camera rests
+    const now = performance.now(), gap = cfg().occludeEveryMs ?? 250;
+    const still = o.roof === (st.roof?.visible ? 'r' : '-') && o.w === tw && o.h === th;       // the roof or the window size changing is redone at once
+    if (!force && still && o.buf && now - (o.at || 0) < gap) { clearTimeout(o.later); o.later = setTimeout(() => { st.want = true; }, gap); return true; }
+    o.at = now; o.key = key; o.roof = st.roof?.visible ? 'r' : '-';
     if (!o.rt || o.w !== tw || o.h !== th) { o.rt?.dispose(); o.rt = new THREE.WebGLRenderTarget(tw, th); o.w = tw; o.h = th; o.buf = new Uint8Array(tw * th * 4); }
     const r = st.renderer, was = {target: r.getRenderTarget(), group: st.group?.visible, over: st.scene.overrideMaterial, tone: r.toneMapping, alpha: r.getClearAlpha(), color: r.getClearColor(new THREE.Color())};
     for (const m of o.glass) m.userData.wasVisible = m.visible, m.visible = false;
@@ -41,7 +45,7 @@ function v3Occlusion(st, THREE) {
   };
   // the point on the model under a screen position (ndc x, y), moved `back` feet toward the camera so a button sits just in front of the wall, floor, ceiling or fixture; null over the sky
   const pointAt = (ndcX, ndcY, back = 0.3) => {
-    update();
+    update(true);
     if (!o.buf) return null;
     const px = Math.min(o.w - 1, Math.max(0, Math.floor((ndcX + 1) / 2 * o.w))), py = Math.min(o.h - 1, Math.max(0, Math.floor((ndcY + 1) / 2 * o.h))), i = (py * o.w + px) * 4;
     const d = unpack(o.buf[i], o.buf[i + 1], o.buf[i + 2]);

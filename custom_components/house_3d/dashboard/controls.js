@@ -111,10 +111,27 @@ function volume(id) {
   const mute = button('🔇', () => { put(id, {is_volume_muted: !S(id).is_volume_muted}); mute.classList.toggle('on'); }, S(id).is_volume_muted);
   return el('div', {className: 'volume'}, button('🔉', step(-0.03)), range, button('🔊', step(0.03)), mute, out);
 }
+// The remote buttons. Each goes to the TV's own remote entity when it has one (Android TV, Vizio), else to the media player itself.
+const REMOTE_CODES = {androidtv_remote: {up: 'DPAD_UP', down: 'DPAD_DOWN', left: 'DPAD_LEFT', right: 'DPAD_RIGHT', ok: 'DPAD_CENTER', back: 'BACK', home: 'HOME', menu: 'MENU',
+    playpause: 'MEDIA_PLAY_PAUSE', prev: 'MEDIA_PREVIOUS', next: 'MEDIA_NEXT', rew: 'MEDIA_REWIND', ff: 'MEDIA_FAST_FORWARD'},
+  vizio: {up: 'UP', down: 'DOWN', left: 'LEFT', right: 'RIGHT', ok: 'OK', back: 'BACK', home: 'SMARTCAST', menu: 'MENU'}};
+const KEY_NAMES = {Up: 'up', Down: 'down', Left: 'left', Right: 'right', Select: 'ok', Back: 'back', Home: 'home', Menu: 'menu', Previous: 'prev', Rewind: 'rew', 'Play / Pause': 'playpause', 'Fast Forward': 'ff', Next: 'next'};
+function remoteKey(id, sent) {
+  return (text, what, cls = '') => button(text, () => {
+    const code = KEY_NAMES[what] || what;
+    if (typeof HA === 'undefined' || !HA) return void (sent.textContent = 'Would send: ' + what);
+    const r = snap.remotes?.[id], mapped = r && REMOTE_CODES[r.platform]?.[code];
+    const service = {playpause: 'media_play_pause', prev: 'media_previous_track', next: 'media_next_track'}[code];
+    if (service && !mapped) haCall('media_player', service, {}, {entity_id: id});
+    else if (mapped) haCall('remote', 'send_command', {command: mapped}, {entity_id: r.remote});
+    else return void (sent.textContent = `${what} is not available for this device.`);
+    sent.textContent = 'Sent: ' + what;
+  }, false, cls);
+}
 function mediaControls(body, m, redraw) {
   const id = player(m), s = S(id), on = isOn(id);
   const sent = el('small', {textContent: s.state === 'unavailable' ? 'Not responding right now (probably off).' : on ? (s.media_title || s.app_name || '') : ''});
-  const key = (text, what, cls = '') => button(text, () => sent.textContent = 'Would send: ' + what, false, cls);
+  const key = remoteKey(id, sent);
   const power = button('⏻', () => { put(id, {state: on ? 'off' : 'on'}); redraw(); }, on, 'power');
   body.append(el('div', {className: 'remotetop'}, power, el('span', {textContent: s.state === 'unavailable' ? 'Unavailable' : on ? 'On' : 'Off'})));
   if (m.remote) body.append(

@@ -28,11 +28,12 @@ async function tablet(devices) {
   // the side column of whatever is on screen: clock and people stay on top, the rest is arranged in Edit
   const drawSide = () => {
     if (!blocks) return;
-    const isRoom = CONFIG.rooms.some(r => r.id === current);
+    const sideKey = current === 'view3d' ? 'house' : current;                       // the 3D house shows the whole house's side column
+    const isRoom = CONFIG.rooms.some(r => r.id === sideKey);
     if (!isRoom && current !== 'common') return;
-    sections = [...(isRoom ? roomSections(current, devices) : Object.entries(blocks).map(([id, node]) => ({id, name: SIDE_NAMES[id], node, edit: commonMeta[id]}))),
-      ...addedSections(current, devices), ...(isRoom ? [] : [commonDevices()])];
-    sideBody.replaceChildren(...arranged(sections, sideOf(current)).map(s => s.node));
+    sections = [...(isRoom ? roomSections(sideKey, devices) : Object.entries(blocks).map(([id, node]) => ({id, name: SIDE_NAMES[id], node, edit: commonMeta[id]}))),
+      ...addedSections(sideKey, devices), ...(isRoom ? [] : [commonDevices()])];
+    sideBody.replaceChildren(...arranged(sections, sideOf(sideKey)).map(s => s.node));
   };
   // the Common Area's devices as tiles, like the Devices section of a room
   const commonDevices = () => {
@@ -45,7 +46,8 @@ async function tablet(devices) {
     current = id;
     const room = CONFIG.rooms.some(r => r.id === id);
     document.body.dataset.page = id;
-    document.body.dataset.view = id === 'common' ? 'common' : room ? 'rooms' : 'full';
+    // the 3D house is laid out like the room pictures: room buttons across the top and the side column on the right (not on a phone)
+    document.body.dataset.view = id === 'common' ? 'common' : room || (id === 'view3d' && !document.body.classList.contains('phone')) ? 'rooms' : 'full';
     drawNav();
     redrawPlan = null;
     addLightButton = null; addZoneButton = null; tileItems = null;
@@ -54,6 +56,8 @@ async function tablet(devices) {
     if (id === 'common') { pull(); fit(); addLightButton = () => addGroup('common', groupCands, [50, 50], drawGroupMarks); addZoneButton = () => addZone('common', [50, 50], drawZoneSpots); }
     else if (room) redrawPlan = await houseView(page, devices, id, go);
     else try { PAGES[id](page, devices, fn => { redrawPlan = fn; }); } catch (e) { console.error(e); page.replaceChildren(el('div', {className: 'panel'}, el('h3', {textContent: 'Not Available Yet'}), el('p', {textContent: 'This page needs data Home Assistant has not given it yet (' + (e.message || e) + ').'}))); }
+    // the Live Sky button sits in the corner of the common area picture and in the zoom bar of every plan picture
+    if (id === 'common') $('#corner')?.prepend(sun); else if (room) page.querySelector('.planzoom')?.prepend(sun);
     drawSide();
     side.scrollTop = 0;
     document.body.scrollTop = 0;
@@ -375,9 +379,7 @@ async function tablet(devices) {
       ctx.closePath();
     }
   });
-  const bell = el('button', {className: 'big', textContent: 'Test Doorbell'});
-  bell.onclick = () => house3dAlert({id: 'doorbell-test', title: 'Someone Is at the Front Door', message: 'The doorbell was pressed (test)', severity: 'info', where: ['popup', 'sound'], camera: 'camera.front_doorbell_rtsp', autoCloseSec: 30});
-  stage.append(el('div', {id: 'corner'}, sun, bell, alertBell(), outdoors));
+  stage.append(el('div', {id: 'corner'}, sun, alertBell(), outdoors));
   startAlerts();
 
   await go(homeView());

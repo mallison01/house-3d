@@ -6,7 +6,8 @@ const sameDay = (a, b) => a.toDateString() === b.toDateString();
 const clockText = timeText;
 
 function calendarPage(page) {
-  const cals = (snap.calendars || []).map((c, i) => ({...c, color: SERIES[i % SERIES.length], source: c}));
+  // a calendar named after an e-mail address is the owner's personal one: it is left off (Setup > Calendars can list more to leave off)
+  const cals = (snap.calendars || []).filter(c => !c.name.includes('@') && !(CONFIG.calendarHide || []).includes(c.id)).map((c, i) => ({...c, color: SERIES[i % SERIES.length], source: c}));
   layout.calHidden ||= OFF_BY_DEFAULT;
   const now = new Date();
   let month = new Date(now.getFullYear(), now.getMonth(), 1), picked = null;

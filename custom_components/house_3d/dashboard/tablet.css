@@ -946,3 +946,12 @@ body.editing .sizespot { border: 2px solid #ffb347; background: #ffb34733; color
 .backuprow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; align-items: center; }
 .backuprow > b, .backuprow > small { grid-column: 1 / -1; }
 .backuplist .srow { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+
+/* the 3D house: room buttons in a compact row across the top, like the room tabs of the plan; the side column stays on the right */
+.v3d .v3bar { top: 10px; bottom: auto; left: 10px; right: 10px; flex-direction: row; align-items: flex-start; flex-wrap: wrap; }
+body.tablet:not(.phone) .v3d .v3bar { right: 64px; }
+.v3d .v3bar .v3rooms, .v3d .v3bar .v3tools { align-self: flex-start; gap: 5px; }
+.v3d .v3bar .v3rooms { flex: 1 1 auto; }
+.v3d .v3bar button { min-height: 34px !important; padding: 4px 12px !important; font-size: 13px !important; border-width: 1px !important; border-radius: 999px; }
+.v3d .v3edit { top: 58px; }
+.v3d .v3banner { top: auto; bottom: 10px; }

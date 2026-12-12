@@ -28,13 +28,17 @@ async function haSnapshot() {
   });
   const zones = Object.entries(hass.states).filter(([id]) => id.startsWith('zone.')).map(([id, s]) => ({id, name: s.attributes.friendly_name, lat: s.attributes.latitude, lon: s.attributes.longitude, radius: s.attributes.radius, icon: s.attributes.icon}));
   // which area every entity belongs to (entity's own area, else its device's)
-  const areas = {};
+  const areas = {}, remotes = {};       // remotes: media player -> {remote entity on the same device, integration}, for the TV remote buttons
   try {
     const [ents, devs, ars] = await Promise.all([haWS({type: 'config/entity_registry/list'}), haWS({type: 'config/device_registry/list'}), haWS({type: 'config/area_registry/list'})]);
     const areaName = Object.fromEntries(ars.map(a => [a.area_id, a.name])), devArea = Object.fromEntries(devs.map(d => [d.id, d.area_id]));
     for (const e of ents) { const a = e.area_id || devArea[e.device_id]; if (a) areas[e.entity_id] = areaName[a]; }
+    for (const e of ents) if (e.entity_id.startsWith('media_player.') && e.device_id) {
+      const r = ents.find(x => x.device_id === e.device_id && x.entity_id.startsWith('remote.') && x.platform === e.platform);
+      if (r) remotes[e.entity_id] = {remote: r.entity_id, platform: r.platform};
+    }
   } catch (e) { console.warn('House 3D: could not read the area list', e); }
-  const snapshot = {states, people, zones, areas, taken: new Date().toLocaleTimeString('en-US'), forecast: {hourly: [], daily: []}, calendars: [], users: [], history: {}, wx: {hours: [], days: []},
+  const snapshot = {states, people, zones, areas, remotes, taken: new Date().toLocaleTimeString('en-US'), forecast: {hourly: [], daily: []}, calendars: [], users: [], history: {}, wx: {hours: [], days: []},
     energy: {prefs: null, hours: {}, days: {}, power: {}}, weatherDash: {views: []}, smokerDash: {views: []}};
   snapshot.users = [{name: hass.user.name, admin: hass.user.is_admin}];       // the HA login decides who may use Edit
   await haForecast(snapshot);
@@ -55,7 +59,8 @@ async function haForecast(snapshot) {
 // ---------------- the pages that need long-term figures: each piece fills its part of the snapshot and fails alone ----------------
 const iso = d => d.toISOString().replace(/\.\d+Z$/, 'Z');
 const statsFor = (ids, from, period, types = ['mean', 'min', 'max', 'change']) => ids.length
-  ? haWS({type: 'recorder/statistics_during_period', start_time: iso(from), statistic_ids: ids, period, types}) : Promise.resolve({});
+  // units: some meters count in Wh and others in kWh; ask Home Assistant for everything in kWh and W so the figures add up
+  ? haWS({type: 'recorder/statistics_during_period', start_time: iso(from), statistic_ids: ids, period, types, units: {energy: 'kWh', power: 'W'}}) : Promise.resolve({});
 async function haCalendars(snapshot) {
   try {
     const from = new Date(Date.now() - 45 * 864e5), to = new Date(Date.now() + 100 * 864e5);
@@ -126,7 +131,7 @@ async function haHistory(snapshot) {
 }
 
 // every state HA reports flows in here: only entities that really changed are applied, then the screens redraw once
-let haLast = {}, haQueued = false;
+let haLast = {}, haQueued = false, haAt = 0;
 function haSync() {
   const states = HA.hass.states;
   let any = false;
@@ -136,7 +141,11 @@ function haSync() {
     haLast[id] = key; snap.states[id] = flat(s); any = true;
   }
   for (const id of Object.keys(snap.states)) if (!states[id]) { delete snap.states[id]; delete haLast[id]; any = true; }
-  if (any && !haQueued) { haQueued = true; requestAnimationFrame(() => { haQueued = false; refreshPeople(); changed(); }); }
+  // the screens redraw at most once per redrawMs, however often Home Assistant reports (a power sensor can change every second)
+  if (any && !haQueued) {
+    haQueued = true;
+    setTimeout(() => requestAnimationFrame(() => { haQueued = false; haAt = Date.now(); refreshPeople(); changed(); }), Math.max(0, haAt + (CONFIG.redrawMs ?? 600) - Date.now()));
+  }
 }
 function refreshPeople() {
   for (const p of snap.people) {

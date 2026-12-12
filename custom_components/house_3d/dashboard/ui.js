@@ -283,5 +283,8 @@ function applianceState(a) {
   const s = S(a.status).state;
   const [text, kind] = {Running: ['Running', 'run'], Started: ['Running', 'run'], Complete: ['Done', 'done'], 'Please Unload Me!': ['Unload', 'done'],
     Error: ['Error', 'bad'], 'Ready & Waiting!': ['Ready', 'idle'], Idle: ['Idle', 'idle']}[s] || [pretty(s), 'idle'];
-  return {text, kind, open: S(a.door).state === 'on'};
+  const open = S(a.door).state === 'on';
+  // a machine cannot run with its door open: the status is stale (the cycle ended), so it is shown as waiting to be unloaded
+  if (kind === 'run' && open) return {text: 'Door Open', kind: 'done', open};
+  return {text, kind, open};
 }

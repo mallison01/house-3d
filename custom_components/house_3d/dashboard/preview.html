@@ -484,7 +484,8 @@ async function start() {
   const query = new URLSearchParams(location.search);
   const phone = query.has('phone') || matchMedia('(max-width: 700px)').matches;
   const wall = query.has('tablet') || query.has('pc') || phone;
-  if (wall) { snap = HA ? await haSnapshot() : await (await fetch('snapshot.json')).json(); await loadLayout(); applyLayout(); }
+  if (wall) { await loadLayout();       // the saved settings first: the snapshot reads the weather entity, calendars and dashboards named in them
+    snap = HA ? await haSnapshot() : await (await fetch('snapshot.json')).json(); await loadLayout(); applyLayout(); }
   const devices = await room();
   if (wall) { document.body.classList.add('tablet'); document.body.classList.toggle('phone', phone);
     // a brand-new install has no devices yet: open the welcome and restore card at once, on any page

@@ -305,7 +305,7 @@ function weatherPage(page) {
     el('button', {onclick: open('sun')}, el('span', {textContent: 'UV Index'}), el('b', {textContent: `${uv} · ${uvWord(uv)}`})));
 
   // the front yard, big enough to see without opening it
-  const picture = el('img', {src: 'img/cam_front_yard.jpg', alt: ''});     // 16:9, shown whole
+  const picture = el('img', {src: camUrl('front_yard'), 'data-cam': 'front_yard', alt: ''});     // 16:9, shown whole; Home Assistant's own picture, refreshed every 10 seconds
   const camera = el('button', {className: 'camcard', onclick: () => sheet('Front Yard', ...liveCamera('front_yard', 'Front Yard'))},
     picture, el('span', {textContent: 'Front Yard'}));
 
