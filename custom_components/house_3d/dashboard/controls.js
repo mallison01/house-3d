@@ -170,7 +170,13 @@ function virtualRemote(body, m, redraw) {
   if (has('0')) body.append(el('div', {className: 'numpad'}, ...[...'123456789'].map(n => key(n, n)), key('⌫', 'del', 'del'), key('0', '0', '0'), key('⏎', 'enter', 'enter')));
   if (r?.platform === 'androidtv_remote') {
     const box = el('input', {className: 'typebox', placeholder: 'Type text to send to the screen', autocomplete: 'off'});
-    const send = () => { if (!box.value) return; haCall('remote', 'send_command', {command: 'text:' + box.value}, {entity_id: r.remote}); sent.textContent = 'Typed: ' + box.value; box.value = ''; };
+    // the TV takes key presses, not text, so each letter is sent as its own key (lowercase, which is what search boxes want)
+    const KEYS = {' ': 'SPACE', '.': 'PERIOD', ',': 'COMMA', '-': 'MINUS', "'": 'APOSTROPHE', '/': 'SLASH', '@': 'AT', ';': 'SEMICOLON', '=': 'EQUALS', '+': 'PLUS', '*': 'STAR', '#': 'POUND'};
+    const send = () => {
+      const list = [...box.value].map(c => /[a-z]/i.test(c) ? c.toUpperCase() : /[0-9]/.test(c) ? c : KEYS[c]).filter(Boolean);
+      if (!list.length) return;
+      haCall('remote', 'send_command', {command: list, delay_secs: 0.08}, {entity_id: r.remote}); sent.textContent = 'Typed: ' + box.value; box.value = '';
+    };
     box.onkeydown = e => { if (e.key === 'Enter') send(); };
     body.append(el('div', {className: 'typerow'}, box, button('Send', send)));
   }
