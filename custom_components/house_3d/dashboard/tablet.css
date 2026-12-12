@@ -955,3 +955,4 @@ body.tablet:not(.phone) .v3d .v3bar { right: 64px; }
 .v3d .v3bar button { min-height: 34px !important; padding: 4px 12px !important; font-size: 13px !important; border-width: 1px !important; border-radius: 999px; }
 .v3d .v3edit { top: 58px; }
 .v3d .v3banner { top: auto; bottom: 10px; }
+.planbox > button.big { position: absolute; top: 8px; left: 8px; z-index: 5; min-height: 36px; padding: 4px 14px; font-size: 14px; white-space: nowrap; border-radius: 999px; }
