@@ -203,7 +203,7 @@ function v3FloorLight(st, THREE, devices, night) {
     if ((d.z ?? 8) <= (cfg.haloMaxHeight ?? 6)) d.points.forEach(([x, y], i) => halos.push({key: d.id + i, x: x * k, y: d.z ?? 4, z: y * k, s: bright, color}));
   }
   st.halos ||= new Map();
-  const size = (cfg.haloSize ?? 3) * k, seen = new Set();
+  const size = cfg.haloSize ?? 5, seen = new Set();
   for (const h of halos) {
     seen.add(h.key);
     let sprite = st.halos.get(h.key);

@@ -989,3 +989,5 @@ body.tablet:not(.phone):not(.sidehidden)[data-view=rooms] .v3edit { right: 366px
 .typebox { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid #3a414e; background: #11151c; color: #fff; font-size: 15px; }
 .sentnote { display: block; color: #9aa3b5; min-height: 1.2em; }
 .vwrap { display: flex; flex-direction: column; }
+/* the 3D page's two rows of buttons sit above the side column, which starts below them */
+body.tablet:not(.phone)[data-page=view3d] #side { top: 104px; }

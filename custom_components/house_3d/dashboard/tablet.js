@@ -47,6 +47,7 @@ async function tablet(devices) {
     const room = CONFIG.rooms.some(r => r.id === id);
     document.body.dataset.page = id;
     // the 3D house is laid out like the room pictures: room buttons across the top and the side column on the right (not on a phone)
+    document.body.dataset.page = id;
     document.body.dataset.view = id === 'common' ? 'common' : room || (id === 'view3d' && !document.body.classList.contains('phone')) ? 'rooms' : 'full';
     drawNav();
     redrawPlan = null;
