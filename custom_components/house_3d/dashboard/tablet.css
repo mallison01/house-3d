@@ -956,3 +956,12 @@ body.tablet:not(.phone) .v3d .v3bar { right: 64px; }
 .v3d .v3edit { top: 58px; }
 .v3d .v3banner { top: auto; bottom: 10px; }
 .planbox > button.big { position: absolute; top: 8px; left: 8px; z-index: 5; min-height: 36px; padding: 4px 14px; font-size: 14px; white-space: nowrap; border-radius: 999px; }
+
+/* the room buttons (and the 3D buttons) run the full width above the side column, which starts lower; only the picture below them makes room for the column */
+body.tablet:not(.phone):not(.sidehidden)[data-view=rooms] #main { padding-right: 0; }
+body.tablet:not(.phone):not(.sidehidden)[data-view=rooms] #page > .planbox { margin-right: 356px; }
+body.tablet:not(.phone):not(.sidehidden)[data-view=rooms] .v3canvas,
+body.tablet:not(.phone):not(.sidehidden)[data-view=rooms] .v3pins { right: 356px; }
+body.tablet:not(.phone):not(.sidehidden)[data-view=rooms] .v3edit { right: 366px; }
+.v3d .v3bar .v3rooms { flex: 0 1 auto; }
+.v3d .v3bar .v3tools { margin-left: auto; flex: 0 0 auto; flex-wrap: nowrap; }
