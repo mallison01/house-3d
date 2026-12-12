@@ -148,13 +148,13 @@ function haSync() {
   }
 }
 function refreshPeople() {
-  for (const p of snap.people) {
+  for (const p of snap.people || []) {
     const s = HA.hass.states[p.id]; if (!s) continue;
     Object.assign(p, {state: s.state, lat: s.attributes.latitude ?? null, lon: s.attributes.longitude ?? null, since: s.last_changed});
   }
 }
 // the panel calls this each time Home Assistant hands it a new hass object
-window.house3dHass = () => { if (HA && snap?.states) haSync(); };
+window.house3dHass = () => { if (HA && snap?.states && snap.people) haSync(); };       // not before the first snapshot is complete
 
 // ---------------- controls: a change becomes a service call ----------------
 const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
