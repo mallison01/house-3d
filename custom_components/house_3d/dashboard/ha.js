@@ -42,7 +42,9 @@ async function haSnapshot() {
     energy: {prefs: null, hours: {}, days: {}, power: {}}, weatherDash: {views: []}, smokerDash: {views: []}};
   snapshot.users = [{name: hass.user.name, admin: hass.user.is_admin}];       // the HA login decides who may use Edit
   await haForecast(snapshot);
-  await Promise.all([haCalendars(snapshot), haEnergy(snapshot), haWeatherStats(snapshot), haHistory(snapshot)]);
+  await haCalendars(snapshot);
+  // the long-term figures (energy, weather and room statistics) take several seconds; the page opens without them and the pages that need them wait for this
+  snapshot.loading = Promise.all([haEnergy(snapshot), haWeatherStats(snapshot)]).then(() => haHistory(snapshot)).catch(() => {}).finally(() => { snapshot.loading = null; if (typeof changed === 'function') changed(); });
   return snapshot;
 }
 async function haForecast(snapshot) {

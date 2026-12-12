@@ -55,7 +55,9 @@ async function tablet(devices) {
     page.replaceChildren();
     if (id === 'common') { pull(); fit(); addLightButton = () => addGroup('common', groupCands, [50, 50], drawGroupMarks); addZoneButton = () => addZone('common', [50, 50], drawZoneSpots); }
     else if (room) redrawPlan = await houseView(page, devices, id, go);
-    else try { PAGES[id](page, devices, fn => { redrawPlan = fn; }); } catch (e) { console.error(e); page.replaceChildren(el('div', {className: 'panel'}, el('h3', {textContent: 'Not Available Yet'}), el('p', {textContent: 'This page needs data Home Assistant has not given it yet (' + (e.message || e) + ').'}))); }
+    else try {
+      if (snap.loading && ['energy', 'weather', 'climate', 'smoker'].includes(id)) { page.replaceChildren(el('div', {className: 'panel'}, el('h3', {textContent: 'Loading the Figures…'}))); await snap.loading; if (current !== id) return; page.replaceChildren(); }
+      PAGES[id](page, devices, fn => { redrawPlan = fn; }); } catch (e) { console.error(e); page.replaceChildren(el('div', {className: 'panel'}, el('h3', {textContent: 'Not Available Yet'}), el('p', {textContent: 'This page needs data Home Assistant has not given it yet (' + (e.message || e) + ').'}))); }
     // the Live Sky button sits in the corner of the common area picture and at the top left of every plan picture
     if (id === 'common') $('#corner')?.prepend(sun); else if (room) page.querySelector('.planbox')?.append(sun);
     drawSide();
