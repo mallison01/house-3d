@@ -19,7 +19,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.event import async_track_time_interval
 from datetime import timedelta
 
-from .const import BACKUP_DIR, BACKUP_KEEP, DOMAIN, MEDIA_DIR
+from .const import BACKUP_DIR, BACKUP_KEEP, DOMAIN, MEDIA_DIR, PICTURES_DIR
 
 HERE = Path(__file__).parent
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}\.zip$")
@@ -63,6 +63,12 @@ def _make(hass: HomeAssistant, data: dict, reason: str, label: str) -> str:
                 if f.is_file() and not f.name.endswith(".part"):
                     z.write(f, "media/" + f.name)
                     manifest["files"] += 1
+        pics = Path(hass.config.path(PICTURES_DIR))
+        if pics.exists():
+            for f in sorted(pics.rglob("*")):
+                if f.is_file():
+                    z.write(f, "pictures/" + f.relative_to(pics).as_posix())
+                    manifest["pictures"] = manifest.get("pictures", 0) + 1
         z.writestr("manifest.json", json.dumps(manifest))
     buf.replace(folder / name)
     return name
@@ -107,6 +113,14 @@ def _restore(hass: HomeAssistant, name: str) -> dict:
                 fname = Path(member).name
                 if fname and ".." not in fname:
                     (media / fname).write_bytes(z.read(member))
+        pics = Path(hass.config.path(PICTURES_DIR))
+        for member in z.namelist():
+            rel = member[len("pictures/"):] if member.startswith("pictures/") else ""
+            parts = rel.split("/")
+            if rel and not member.endswith("/") and all(p and p not in (".", "..") and "\\" not in p and ":" not in p for p in parts):
+                target = pics.joinpath(*parts)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(z.read(member))
     return data
 
 
