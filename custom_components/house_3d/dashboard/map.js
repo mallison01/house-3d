@@ -53,7 +53,12 @@ function mapPage(page) {
     });
     over.innerHTML = drawing;
     const placed = [];
-    marks.replaceChildren(...known.map((p, i) => {
+    const badges = (snap.zones || []).map(zone => {
+      const [x, y] = at(zone), b = el('span', {className: 'zoneicon' + (zone.home ? ' home' : ''), title: zone.name}, iconEl(zone.icon || (zone.home ? 'mdi:home' : 'mdi:map-marker')));
+      Object.assign(b.style, {left: x + 'px', top: y + 'px'});
+      return b;
+    });
+    marks.replaceChildren(...badges, ...known.map((p, i) => {
       let [x, y] = at(p);
       while (placed.some(q => Math.hypot(q[0] - x, q[1] - y) < 34)) x += 36;       // side by side when together
       placed.push([x, y]);

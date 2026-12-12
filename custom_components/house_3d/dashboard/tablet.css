@@ -965,3 +965,7 @@ body.tablet:not(.phone):not(.sidehidden)[data-view=rooms] .v3pins { right: 356px
 body.tablet:not(.phone):not(.sidehidden)[data-view=rooms] .v3edit { right: 366px; }
 .v3d .v3bar .v3rooms { flex: 0 1 auto; }
 .v3d .v3bar .v3tools { margin-left: auto; flex: 0 0 auto; flex-wrap: nowrap; }
+
+.map .zoneicon { position: absolute; transform: translate(-50%, -50%); width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #1b2638e6; border: 1.5px solid #4dabf7; color: #cfe6ff; pointer-events: none; }
+.map .zoneicon.home { border-color: #3fae6b; color: #bff0d3; }
+.map .zoneicon .ic svg { width: 16px; height: 16px; fill: currentColor; display: block; }

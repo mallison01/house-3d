@@ -275,7 +275,8 @@ function houseLighting(root, devices, outside, plan, pack) {
       const d = devices.find(x => x.id === l.id);
       const on = CONFIG.kitchenLights.includes(l.entity) ? S(l.entity).state === 'on' : d && deviceLight(d).on();
       const level = (S(l.entity).brightness ?? 255) / 255;
-      l.node.setAttribute('opacity', on ? ((0.35 + 0.65 * level) * (1 - 0.45 * day)).toFixed(3) : 0);
+      const lo = CONFIG.glowMin ?? 0.35;
+      l.node.setAttribute('opacity', on ? Math.min(1, (CONFIG.glowStrength ?? 1) * (lo + (1 - lo) * level) * (1 - 0.45 * day)).toFixed(3) : 0);
       const color = on && colorOf(l.entity);
       if (color) l.node.setAttribute('filter', tint(color)); else l.node.removeAttribute('filter');
     }

@@ -49,7 +49,7 @@ async function view3dPage(page, devices = [], redrawSetter = null) {
       const box = new THREE.Box3().setFromObject(gltf.scene);
       st = V3.state = {file: v3File(), renderer, scene, camera, controls, model: gltf.scene, box, roof: gltf.scene.getObjectByName('ROOF'), want: true};
       st.sun = sun; st.hemi = scene.children.find(c => c.isHemisphereLight);
-      const tick = () => { st.raf = requestAnimationFrame(tick); if (!st.canvas?.isConnected) return; if (st.spinning) { for (const f of st.fans) if (f.on) f.group.rotation.y -= 0.16; st.want = true; }
+      const tick = () => { st.raf = requestAnimationFrame(tick); if (!st.canvas?.isConnected) return; const now = performance.now(), dt = Math.min(0.05, (now - (st.fanThen || now)) / 1000); st.fanThen = now; if (st.spinning || st.fans.some(f => f.shown)) { for (const f of st.fans) { const target = f.on ? fanRate(f.fanId ? (S(f.fanId).percentage ?? 100) : 100, /exhaust|bath/i.test(f.id)) : 0; f.shown += (target - f.shown) * Math.min(1, dt * 1.5); if (!target && f.shown < 0.05) f.shown = 0; f.group.rotation.y -= f.shown * dt; } st.want = true; }
         if (st.anim?.()) st.want = true;
         st.walkTick?.();
         if ((st.walk ? 0 : controls.update()) || st.want || st.bench) { st.preRender?.(); renderer.render(scene, camera); st.want = false; st.place?.(); } };
@@ -151,7 +151,8 @@ function v3Lights(st, THREE, devices, wrap) {
       blade.position.x = r * 0.58; blade.rotation.x = 0.16; arm.add(blade); arm.rotation.y = i * Math.PI * 2 / n; fan.add(arm);
     }
     fan.position.set(x * k, (d.z ?? 7.5) - 0.4, y * k); group.add(fan);
-    return {id: d.id, entities: d.entities, fanId: fanEntityOf(d), group: fan, on: false};
+    const before = (st.fanKeep ||= {})[d.id]; if (before) fan.rotation.y = before.group.rotation.y;       // a rebuild carries on from where the blades were
+    const entry = {id: d.id, entities: d.entities, fanId: fanEntityOf(d), group: fan, on: false, shown: before?.shown || 0}; st.fanKeep[d.id] = entry; return entry;
   }));
   v3Floors(st, THREE, devices, group);
   st.devices = devices;
@@ -176,10 +177,10 @@ function v3Floors(st, THREE, devices, group) {
   st.floors = [];
   const rooms = [...CONFIG.rooms.filter(r => r.rects).map(r => [r.id, r.rects]), ['common', CONFIG.commonRects]];
   for (const [key, rects] of rooms) {
-    const uniforms = {uPos: {value: Array.from({length: 24}, () => new THREE.Vector3())}, uCol: {value: Array.from({length: 24}, () => new THREE.Vector3())}, uN: {value: 0}, uReach: {value: cfg.lightReach}};
+    const uniforms = {uPos: {value: Array.from({length: 24}, () => new THREE.Vector3())}, uCol: {value: Array.from({length: 24}, () => new THREE.Vector3())}, uN: {value: 0}, uReach: {value: cfg.lightReach}, uMax: {value: cfg.floorGlowMax ?? 0.7}};
     const material = new THREE.ShaderMaterial({uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2,
       vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position, 1.0); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
-      fragmentShader: 'varying vec3 w; uniform vec3 uPos[24]; uniform vec3 uCol[24]; uniform int uN; uniform float uReach; void main(){ vec3 c = vec3(0.0); for (int i = 0; i < 24; i++) { if (i >= uN) break; float d = distance(w.xz, uPos[i].xz) / uReach; float f = max(0.0, 1.0 - d); c += uCol[i] * f * f * uPos[i].y; } gl_FragColor = vec4(c, 1.0); }'});
+      fragmentShader: 'varying vec3 w; uniform vec3 uPos[24]; uniform vec3 uCol[24]; uniform int uN; uniform float uReach; uniform float uMax; void main(){ vec3 c = vec3(0.0); for (int i = 0; i < 24; i++) { if (i >= uN) break; float d = distance(w.xz, uPos[i].xz) / uReach; float f = max(0.0, 1.0 - d); c += uCol[i] * f * f * uPos[i].y; } c = uMax * (1.0 - exp(-c / uMax)); gl_FragColor = vec4(c, 1.0); }'});
     const meshes = rects.map(([a, b, c, d]) => {
       const w = (c - a) * k, h = (d - b) * k, cx = (a + c) / 2 * k, cz = (b + d) / 2 * k;
       floorRay.set(new THREE.Vector3(cx, 3, cz), new THREE.Vector3(0, -1, 0));
@@ -190,18 +191,37 @@ function v3Floors(st, THREE, devices, group) {
   }
 }
 function v3FloorLight(st, THREE, devices, night) {
-  const cfg = CONFIG.view3d, k = cfg.feetPerPlanUnit, byRoom = {};
+  const cfg = CONFIG.view3d, k = cfg.feetPerPlanUnit, byRoom = {}, halos = [];
   for (const d of devices) {
     if (!d.points?.length || cfg.kinds[d.kind] === false || d.lightEntity === 'none') continue;
     const ids = d.entities.filter(e => e.startsWith('light.') && snap.states[e]);
     if (!ids.length || !ids.some(e => S(e).state === 'on')) continue;
-    const bright = (ids.map(e => S(e).brightness).find(v => v != null) ?? 255) / 255, colorful = ids.find(canColor);
+    const level = (ids.map(e => S(e).brightness).find(v => v != null) ?? 255) / 255, lo = CONFIG.glowMin ?? 0.35, bright = (CONFIG.glowStrength ?? 1) * (lo + (1 - lo) * level), colorful = ids.find(canColor);
     const color = new THREE.Color(colorful && S(colorful).picked ? S(colorful).picked : '#ffe2b0');
     for (const [x, y] of d.points) (byRoom[roomKeyOf(d)] ||= []).push({x: x * k, z: y * k, s: bright, color});
+    // a light below the ceiling (a cabinet strip, a lamp) also glows where it is, since the floor is too far to show it
+    if ((d.z ?? 8) <= (cfg.haloMaxHeight ?? 6)) d.points.forEach(([x, y], i) => halos.push({key: d.id + i, x: x * k, y: d.z ?? 4, z: y * k, s: bright, color}));
   }
+  st.halos ||= new Map();
+  const size = (cfg.haloSize ?? 3) * k, seen = new Set();
+  for (const h of halos) {
+    seen.add(h.key);
+    let sprite = st.halos.get(h.key);
+    if (!sprite) {
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const g = c.getContext('2d'), grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(0.3, 'rgba(255,255,255,.45)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+      sprite = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending}));
+      sprite.renderOrder = 3; st.scene.add(sprite); st.halos.set(h.key, sprite);
+    }
+    sprite.position.set(h.x, h.y, h.z); sprite.scale.set(size, size, 1);
+    sprite.material.color.copy(h.color); sprite.material.opacity = Math.min(1, 0.55 * h.s * (0.4 + 0.6 * night)); sprite.visible = true;
+  }
+  for (const [key, sprite] of st.halos) if (!seen.has(key)) sprite.visible = false;
   for (const f of st.floors) {
     const list = (byRoom[f.key] || []).slice(0, 24);
-    f.uniforms.uN.value = list.length; f.uniforms.uReach.value = cfg.lightReach;
+    f.uniforms.uN.value = list.length; f.uniforms.uReach.value = cfg.lightReach; f.uniforms.uMax.value = cfg.floorGlowMax ?? 0.7;
     list.forEach((l, i) => { f.uniforms.uPos.value[i].set(l.x, l.s * cfg.lightStrength * (0.55 + 0.9 * night), l.z); f.uniforms.uCol.value[i].set(l.color.r, l.color.g, l.color.b); });
   }
 }
@@ -368,6 +388,9 @@ function view3dEditor(redraw) {
     num('Sun Strength', 'sun', 0, 6, 'Strength of the sunlight.'),
     num('Night Brightness', 'nightAmbient', 0, 1, 'How much of the daylight strength is left at night (0 = black).'),
     num('Light Reach', 'lightReach', 2, 40, 'How far a lit light brightens the floor around it, in feet. Light stays inside its own room.'),
+    num('Glow Halo Maximum Height (feet)', 'haloMaxHeight', 0, 20, 'Lights mounted this low or lower (cabinet strips, lamps) glow where they hang as well as on the floor. Ceiling lights only light the floor.', 6),
+    num('Glow Halo Size (feet)', 'haloSize', 0.5, 20, 'How wide the glow around a low light is.', 3),
+    num('Brightest Floor Glow', 'floorGlowMax', 0.1, 3, 'Where several lights overlap (the kitchen cans) their glow adds up; it eases off toward this ceiling instead of blowing out to white. Raise Light Strength to brighten a dim room like the dining room.'),
     num('Light Strength', 'lightStrength', 0, 5, 'How strongly lit lights brighten the floor.'),
     field('Hide Buttons Behind Walls', choice([[false, 'Off'], [true, 'On']], cfg().hideBehind !== false, v => set('hideBehind', v)), 'A button behind a wall, a floor or a piece of furniture is hidden, in every view, with the roof on or off. Buttons show wherever they can really be seen, for example through a doorway.'),
     num('Wall Allowance', 'occludeSlackFt', 0, 10, 'Feet a button may sit inside or beside a surface before it counts as hidden. Raise it if buttons on walls or ceilings disappear.'),
