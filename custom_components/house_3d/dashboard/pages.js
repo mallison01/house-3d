@@ -103,11 +103,13 @@ function mediaPage(page) {
     const sent = el('small', {textContent: s.state === 'unavailable' ? 'Not responding right now (probably off).' : ''});
     const key = remoteKey(id, sent);
     const power_ = button('⏻  ' + (on ? 'Turn Off' : 'Turn On'), () => { put(id, {state: on ? 'off' : 'on'}); draw(); }, on, 'powerbig');
-    const left = box('now', screenArt(m), power_, el('span', {textContent: 'Volume'}), volume(id), sent);
-    const middle = box('remote popbody',
+    const virtual = useVirtual();
+    const left = box('now', screenArt(m), power_, nowPlaying(id), el('span', {textContent: 'Volume'}), volume(id), sent);
+    const middle = virtual ? box('remote popbody', remoteSwitch(draw)) : box('remote popbody', remoteSwitch(draw),
       ...(m.remote ? [el('div', {className: 'ring'}, key('▲', 'Up', 'up'), key('◀', 'Left', 'left'), key('OK', 'Select', 'ok'), key('▶', 'Right', 'right'), key('▼', 'Down', 'down')),
         row(key('↩ Back', 'Back'), key('⌂ Home', 'Home'), key('☰ Menu', 'Menu'))] : []),
       row(key('⏮', 'Previous'), key('⏪', 'Rewind'), key('⏯', 'Play / Pause'), key('⏩', 'Fast Forward'), key('⏭', 'Next')));
+    if (virtual) { const inner = el('div', {className: 'vwrap'}); virtualRemote(inner, m, draw); inner.querySelector('.nowplaying')?.remove(); inner.querySelector('.remotetop')?.remove(); middle.append(inner); }
     if (m.zones) {
       for (const [i, zone] of m.zones.entries()) {
         const zon = isOn(zone);

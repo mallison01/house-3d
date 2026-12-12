@@ -53,7 +53,7 @@ function roomSections(roomId, devices) {
 
   const watched = here.filter(d => ['door', 'motion', 'leak'].includes(d.kind)).map(d => {
     const id = d.entities.find(e => e.startsWith('binary_sensor.'));
-    return id && {d, text: reading(id), hot: S(id).state === 'on'};
+    return id && {d, text: reading(id), hot: d.kind === 'motion' ? activeNow(d) : S(id).state === 'on'};
   }).filter(Boolean);
   const garageDoor = (roomId === 'garage' || whole || outsideRoom) && devices.find(d => d.entities.includes(CONFIG.garageDoor));
   const status = whole ? watched.filter(w => w.hot) : watched;

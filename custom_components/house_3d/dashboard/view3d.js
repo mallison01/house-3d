@@ -64,7 +64,7 @@ async function view3dPage(page, devices = [], redrawSetter = null) {
     const size = () => { const w = canvasHolder.clientWidth, h = canvasHolder.clientHeight; if (!w) return; st.renderer.setSize(w, h); st.camera.aspect = w / h; st.camera.updateProjectionMatrix(); st.want = true; };
     new ResizeObserver(size).observe(canvasHolder); size();
     v3Lights(st, THREE, devices, wrap);
-    redrawSetter?.(() => st.rebuild?.());
+    redrawSetter?.(Object.assign(() => st.rebuild?.(), {watch: () => st.refresh?.()}));       // a state change only refreshes; a layout change rebuilds
     if (CONFIG.view3d.autoFallback && !st.benched) v3Bench(st, wrap, simple);
     v3Bar(bar, st, THREE);
     if (!st.placed) { v3Go(st, THREE, '', false); st.placed = true; }
@@ -212,11 +212,11 @@ function v3FloorLight(st, THREE, devices, night) {
       const g = c.getContext('2d'), grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
       grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(0.3, 'rgba(255,255,255,.45)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
       g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
-      sprite = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending}));
+      sprite = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending}));       // seen over the cabinets that hide the counter from above
       sprite.renderOrder = 3; st.scene.add(sprite); st.halos.set(h.key, sprite);
     }
     sprite.position.set(h.x, h.y, h.z); sprite.scale.set(size, size, 1);
-    sprite.material.color.copy(h.color); sprite.material.opacity = Math.min(1, 0.55 * h.s * (0.4 + 0.6 * night)); sprite.visible = true;
+    sprite.material.color.copy(h.color); sprite.material.opacity = Math.min(1, (cfg.haloStrength ?? 0.8) * h.s * (0.35 + 0.65 * night)); sprite.visible = true;
   }
   for (const [key, sprite] of st.halos) if (!seen.has(key)) sprite.visible = false;
   for (const f of st.floors) {
@@ -389,6 +389,7 @@ function view3dEditor(redraw) {
     num('Night Brightness', 'nightAmbient', 0, 1, 'How much of the daylight strength is left at night (0 = black).'),
     num('Light Reach', 'lightReach', 2, 40, 'How far a lit light brightens the floor around it, in feet. Light stays inside its own room.'),
     num('Glow Halo Maximum Height (feet)', 'haloMaxHeight', 0, 20, 'Lights mounted this low or lower (cabinet strips, lamps) glow where they hang as well as on the floor. Ceiling lights only light the floor.', 6),
+    num('Glow Halo Strength', 'haloStrength', 0, 3, 'How bright the glow around a low light is.'),
     num('Glow Halo Size (feet)', 'haloSize', 0.5, 20, 'How wide the glow around a low light is.', 3),
     num('Brightest Floor Glow', 'floorGlowMax', 0.1, 3, 'Where several lights overlap (the kitchen cans) their glow adds up; it eases off toward this ceiling instead of blowing out to white. Raise Light Strength to brighten a dim room like the dining room.'),
     num('Light Strength', 'lightStrength', 0, 5, 'How strongly lit lights brighten the floor.'),

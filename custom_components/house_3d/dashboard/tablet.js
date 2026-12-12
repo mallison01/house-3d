@@ -328,7 +328,8 @@ async function tablet(devices) {
     view(Math.min(camera, camItems.length - 1));
   };
   status();
-  watchers.push(status, () => redrawPlan?.(), () => drawSide());
+  const redrawQuiet = () => redrawPlan?.watch ? redrawPlan.watch() : redrawPlan?.();       // the 3D house follows changes without being rebuilt
+  watchers.push(status, redrawQuiet, () => drawSide());
 
   const press = name => { [...document.querySelectorAll('aside button')].find(b => b.textContent === name).click(); commit(); };
   const scene = (text, name = text) => el('button', {className: 'big', textContent: text, onclick: () => press(name)});
@@ -363,7 +364,7 @@ async function tablet(devices) {
   };
   sun.onclick = () => { skyMode = {auto: 'day', day: 'night', night: 'auto'}[skyMode]; daylight(); };
   daylight();
-  setInterval(() => { daylight(); redrawPlan?.(); }, 60000);
+  setInterval(() => { daylight(); redrawQuiet(); }, 60000);
   const outdoors = el('span', {className: 'outsidenow'});
   const outdoorText = () => outdoors.textContent = outsideText();
   outdoorText();

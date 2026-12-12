@@ -113,7 +113,9 @@ function volume(id) {
 }
 // The remote buttons. Each goes to the TV's own remote entity when it has one (Android TV, Vizio), else to the media player itself.
 const REMOTE_CODES = {androidtv_remote: {up: 'DPAD_UP', down: 'DPAD_DOWN', left: 'DPAD_LEFT', right: 'DPAD_RIGHT', ok: 'DPAD_CENTER', back: 'BACK', home: 'HOME', menu: 'MENU',
-    playpause: 'MEDIA_PLAY_PAUSE', prev: 'MEDIA_PREVIOUS', next: 'MEDIA_NEXT', rew: 'MEDIA_REWIND', ff: 'MEDIA_FAST_FORWARD'},
+    playpause: 'MEDIA_PLAY_PAUSE', prev: 'MEDIA_PREVIOUS', next: 'MEDIA_NEXT', rew: 'MEDIA_REWIND', ff: 'MEDIA_FAST_FORWARD',
+    ...Object.fromEntries('0123456789'.split('').map(n => [n, n])), chup: 'CHANNEL_UP', chdown: 'CHANNEL_DOWN', volup: 'VOLUME_UP', voldown: 'VOLUME_DOWN', mute: 'MUTE',
+    guide: 'GUIDE', info: 'INFO', settings: 'SETTINGS', tv: 'TV', search: 'SEARCH', captions: 'CAPTIONS', del: 'DEL', enter: 'ENTER'},
   vizio: {up: 'UP', down: 'DOWN', left: 'LEFT', right: 'RIGHT', ok: 'OK', back: 'BACK', home: 'SMARTCAST', menu: 'MENU'}};
 const KEY_NAMES = {Up: 'up', Down: 'down', Left: 'left', Right: 'right', Select: 'ok', Back: 'back', Home: 'home', Menu: 'menu', Previous: 'prev', Rewind: 'rew', 'Play / Pause': 'playpause', 'Fast Forward': 'ff', Next: 'next'};
 function remoteKey(id, sent) {
@@ -121,14 +123,70 @@ function remoteKey(id, sent) {
     const code = KEY_NAMES[what] || what;
     if (typeof HA === 'undefined' || !HA) return void (sent.textContent = 'Would send: ' + what);
     const r = snap.remotes?.[id], mapped = r && REMOTE_CODES[r.platform]?.[code];
-    const service = {playpause: 'media_play_pause', prev: 'media_previous_track', next: 'media_next_track'}[code];
-    if (service && !mapped) haCall('media_player', service, {}, {entity_id: id});
+    const service = {playpause: 'media_play_pause', prev: 'media_previous_track', next: 'media_next_track', volup: 'volume_up', voldown: 'volume_down'}[code];
+    if (code === 'mute' && !mapped) haCall('media_player', 'volume_mute', {is_volume_muted: !S(id).is_volume_muted}, {entity_id: id});
+    else if (service && !mapped) haCall('media_player', service, {}, {entity_id: id});
     else if (mapped) haCall('remote', 'send_command', {command: mapped}, {entity_id: r.remote});
     else return void (sent.textContent = `${what} is not available for this device.`);
     sent.textContent = 'Sent: ' + what;
   }, false, cls);
 }
+// What is playing, the way Home Assistant's own media dialog shows it: the picture, the title, who or what it is from, and a bar that moves
+function nowPlaying(id) {
+  const s = S(id), on = isOn(id), title = s.media_title || s.app_name || '', sub = [s.media_series_title || s.media_artist, s.media_season ? 'Season ' + s.media_season : '', s.media_album_name, s.app_name && s.media_title ? s.app_name : ''].filter(Boolean).join(' · ');
+  const art = s.entity_picture ? el('img', {className: 'npart', src: s.entity_picture, alt: ''}) : el('div', {className: 'npart none', textContent: '🎬'});
+  const clock = v => { v = Math.max(0, Math.round(v || 0)); const h = Math.floor(v / 3600), m = Math.floor(v % 3600 / 60), x = v % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+  const bar = el('div', {className: 'npbar'}, el('i')), times = el('small', {className: 'nptimes'});
+  const tick = () => {
+    if (!bar.isConnected) return;
+    const dur = s.media_duration, base = s.media_position;
+    if (!dur || base == null) { bar.hidden = times.hidden = true; return; }
+    const at = Math.min(dur, base + (s.state === 'playing' && s.media_position_updated_at ? (Date.now() - new Date(s.media_position_updated_at)) / 1000 : 0));
+    bar.hidden = times.hidden = false; bar.firstChild.style.width = (at / dur * 100).toFixed(1) + '%'; times.textContent = clock(at) + ' / ' + clock(dur);
+    setTimeout(tick, 1000);
+  };
+  setTimeout(tick, 0);
+  return el('div', {className: 'nowplaying' + (on ? '' : ' idle')}, art, el('div', {className: 'npinfo'}, el('b', {textContent: on ? (title || 'On') : 'Off'}), el('span', {textContent: on ? sub : ''}), el('small', {textContent: on && s.state !== 'idle' ? pretty(s.state) : ''}), bar, times));
+}
+// The whole remote on screen: every button the device understands (the rest are left off), a number pad, volume and channel, text entry
+let remoteStyle = null;
+function virtualRemote(body, m, redraw) {
+  const id = player(m), s = S(id), on = isOn(id), r = snap.remotes?.[id], codes = REMOTE_CODES[r?.platform] || {};
+  const sent = el('small', {className: 'sentnote'}), key = remoteKey(id, sent);
+  const has = c => !!codes[c] || ['playpause', 'prev', 'next', 'volup', 'voldown', 'mute'].includes(c);
+  const keys = (list) => list.filter(([, , c]) => has(c)).map(([t, w, c]) => key(t, w || c));
+  const group = (cls, list) => { const k = keys(list); return k.length ? el('div', {className: 'vgroup ' + cls}, ...k) : null; };
+  const power = button('⏻', () => { put(id, {state: on ? 'off' : 'on'}); redraw(); }, on, 'power');
+  body.append(nowPlaying(id), el('div', {className: 'remotetop'}, power, el('span', {textContent: s.state === 'unavailable' ? 'Unavailable' : on ? 'On' : 'Off'})));
+  if (m.remote) {
+    const navs = group('vnav', [['▲', 'up', 'up'], ['◀', 'left', 'left'], ['OK', 'ok', 'ok'], ['▶', 'right', 'right'], ['▼', 'down', 'down']]);
+    if (navs) { navs.className = 'ring'; navs.querySelectorAll('button').forEach((b, i) => b.classList.add(['up', 'left', 'ok', 'right', 'down'][i])); body.append(navs); }
+    body.append(...[group('vrow', [['↩ Back', 'back', 'back'], ['⌂ Home', 'home', 'home'], ['☰ Menu', 'menu', 'menu']]),
+      group('vrow', [['Guide', 'guide', 'guide'], ['Info', 'info', 'info'], ['Settings', 'settings', 'settings'], ['Live TV', 'tv', 'tv'], ['Search', 'search', 'search']])].filter(Boolean));
+  }
+  body.append(...[group('vrow', [['🔉', 'voldown', 'voldown'], ['🔇', 'mute', 'mute'], ['🔊', 'volup', 'volup']]),
+    group('vrow', [['CH ▲', 'chup', 'chup'], ['CH ▼', 'chdown', 'chdown']]),
+    group('vrow', [['⏮', 'prev', 'prev'], ['⏪', 'rew', 'rew'], ['⏯', 'playpause', 'playpause'], ['⏩', 'ff', 'ff'], ['⏭', 'next', 'next']])].filter(Boolean));
+  if (has('0')) body.append(el('div', {className: 'numpad'}, ...[...'123456789'].map(n => key(n, n)), key('⌫', 'del', 'del'), key('0', '0', '0'), key('⏎', 'enter', 'enter')));
+  if (r?.platform === 'androidtv_remote') {
+    const box = el('input', {className: 'typebox', placeholder: 'Type text to send to the screen', autocomplete: 'off'});
+    const send = () => { if (!box.value) return; haCall('remote', 'send_command', {command: 'text:' + box.value}, {entity_id: r.remote}); sent.textContent = 'Typed: ' + box.value; box.value = ''; };
+    box.onkeydown = e => { if (e.key === 'Enter') send(); };
+    body.append(el('div', {className: 'typerow'}, box, button('Send', send)));
+  }
+  body.append(sent);
+}
+// switches a media panel between the short remote and the whole one; the choice is kept
+function remoteSwitch(redraw) {
+  remoteStyle ??= localStorage.getItem('h3d.remoteStyle') || CONFIG.mediaRemoteStyle || 'compact';
+  const set = v => { remoteStyle = v; localStorage.setItem('h3d.remoteStyle', v); redraw(); };
+  return row(button('Short Remote', () => set('compact'), remoteStyle === 'compact'), button('Virtual Remote', () => set('virtual'), remoteStyle === 'virtual'));
+}
+const useVirtual = () => (remoteStyle ??= localStorage.getItem('h3d.remoteStyle') || CONFIG.mediaRemoteStyle || 'compact') === 'virtual';
 function mediaControls(body, m, redraw) {
+  if (m.remote || m.name) body.append(remoteSwitch(redraw));
+  if (useVirtual()) { virtualRemote(body, m, redraw); return; }
+
   const id = player(m), s = S(id), on = isOn(id);
   const sent = el('small', {textContent: s.state === 'unavailable' ? 'Not responding right now (probably off).' : on ? (s.media_title || s.app_name || '') : ''});
   const key = remoteKey(id, sent);

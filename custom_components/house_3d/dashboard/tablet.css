@@ -969,3 +969,23 @@ body.tablet:not(.phone):not(.sidehidden)[data-view=rooms] .v3edit { right: 366px
 .map .zoneicon { position: absolute; transform: translate(-50%, -50%); width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #1b2638e6; border: 1.5px solid #4dabf7; color: #cfe6ff; pointer-events: none; }
 .map .zoneicon.home { border-color: #3fae6b; color: #bff0d3; }
 .map .zoneicon .ic svg { width: 16px; height: 16px; fill: currentColor; display: block; }
+.plan .alerttag { fill: #fff; font-size: 13px; font-weight: 600; text-anchor: middle; paint-order: stroke; stroke: #0b0e14; stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
+
+/* media: what is playing, and the virtual remote */
+.nowplaying { display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 14px; background: #1b2230; border: 1px solid #2c3445; margin: 6px 0; }
+.nowplaying.idle { opacity: .6; }
+.npart { width: 84px; height: 84px; border-radius: 10px; object-fit: cover; flex: none; background: #232936; }
+.npart.none { display: grid; place-items: center; font-size: 34px; }
+.npinfo { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.npinfo b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.npinfo span, .npinfo small { color: #aab3c5; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.npbar { height: 5px; border-radius: 3px; background: #2c3445; overflow: hidden; margin-top: 4px; }
+.npbar i { display: block; height: 100%; background: #4dabf7; }
+.vgroup { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin: 6px 0; }
+.vgroup button { flex: 1 1 auto; min-height: 40px; }
+.numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-width: 260px; margin: 8px auto; }
+.numpad button { min-height: 46px; font-size: 18px; }
+.typerow { display: flex; gap: 6px; margin: 8px 0; }
+.typebox { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid #3a414e; background: #11151c; color: #fff; font-size: 15px; }
+.sentnote { display: block; color: #9aa3b5; min-height: 1.2em; }
+.vwrap { display: flex; flex-direction: column; }

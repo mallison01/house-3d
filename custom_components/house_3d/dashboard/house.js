@@ -309,7 +309,9 @@ const OFF_KINDS = ['sensor', 'motion', 'leak', 'door'];
 // A sensor that flips on and off all the time stays shown for CONFIG.motionHoldSec after it last fired, so its button does not blink.
 const heldUntil = {};
 let heldTimer = 0;
-const alerting = d => {
+// motion is not drawn on the maps at all: it shows in the side column under Open or Active (activeNow), for the same hold time
+const alerting = d => d.kind !== 'motion' && activeNow(d);
+const activeNow = d => {
   if (d.show === false || !['motion', 'leak', 'door'].includes(d.kind) || /dishwasher|washer|dryer/i.test(d.name)) return false;
   const now = Date.now(), hold = (CONFIG.motionHoldSec ?? 20) * 1000;
   if (d.entities.some(e => e.startsWith('binary_sensor.') && S(e).state === 'on')) { heldUntil[d.id] = now + hold; return true; }
@@ -684,6 +686,7 @@ async function houseView(page, devices, roomId, go) {
       svg('circle', {cx: mx, cy: my, r: ghost ? r * (d.tapSize || 1.5) : r}, g);
       markIcon(g, mx, my, deviceIcon(d, devices), r, undefined, on);
       }
+      if (alerting(d) && !ghost) svg('text', {x: mx, y: my + r + 15, class: 'alerttag'}, g).textContent = ({motion: 'Motion', door: 'Open', leak: 'Leak'}[d.kind] || 'Active') + ' · ' + nameOf(d);       // says what it is
       parityNote('simple', parityDevice(d, index, devices));
       pressable(g, e => deviceCard(d, e.clientX, e.clientY), quickToggle(d, devices));
       g.onpointerdown = e => {                           // edit mode: drag to move
