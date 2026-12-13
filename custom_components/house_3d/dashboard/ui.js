@@ -67,7 +67,7 @@ function dragByHandle(handle, box, saved) {
   });
 }
 const popAt = {};
-function card(x, y, title, fill) {
+function card(x, y, title, fill, centered = false) {
   closePop();
   const body = el('div', {className: 'popbody'});
   const head = el('div', {className: 'pophead'}, el('b', {textContent: title}), button('✕', closePop, false, 'closex')), box = el('div', {className: 'pop'}, head, body);
@@ -76,6 +76,7 @@ function card(x, y, title, fill) {
   const redraw = () => { body.replaceChildren(); fill(body, redraw); place(); };
   const place = () => {
     if (popAt.left != null) { box.style.left = Math.max(8, Math.min(popAt.left, innerWidth - box.offsetWidth - 8)) + 'px'; box.style.top = Math.max(8, Math.min(popAt.top, innerHeight - box.offsetHeight - 8)) + 'px'; return; }       // dragged before: open where it was left
+    if (centered) { box.style.left = Math.max(8, (innerWidth - box.offsetWidth) / 2) + 'px'; box.style.top = Math.max(8, (innerHeight - box.offsetHeight) / 2) + 'px'; return; }
     box.style.left = Math.max(8, Math.min(x - box.offsetWidth / 2, innerWidth - box.offsetWidth - 8)) + 'px';
     box.style.top = Math.max(8, Math.min(y + 24, innerHeight - box.offsetHeight - 8)) + 'px';
   };

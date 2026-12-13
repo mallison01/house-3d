@@ -15,7 +15,12 @@ const camUrl = id => HA ? (HA.hass.states['camera.' + id]?.attributes.entity_pic
 if (HA) setInterval(() => {                       // pictures with data-cam refresh every 10 seconds while they are on screen
   for (const img of document.querySelectorAll('img[data-cam]')) {
     const url = camUrl(img.dataset.cam);
-    if (url && img.isConnected) img.src = url + (url.includes('?') ? '&' : '?') + 't=' + Date.now();
+    if (!url || !img.isConnected || img._loading) continue;
+    // load the new picture off screen and swap it in when it has arrived, so the old one stays up meanwhile (no blank frame)
+    const next = new Image(); img._loading = true;
+    next.onload = () => { img._loading = false; if (img.isConnected) img.src = next.src; };
+    next.onerror = () => { img._loading = false; };
+    next.src = url + (url.includes('?') ? '&' : '?') + 't=' + Date.now();
   }
 }, 10000);
 async function haSnapshot() {

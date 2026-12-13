@@ -86,7 +86,7 @@ function summaryBar(devices) {
     tiles = items.map(it => {
       const label = S_().labels?.[it.id] || it.label, icon = S_().icons?.[it.id] || it.icon;
       const value = el('b'), b = el('button', {className: 'sumtile', title: label}, iconEl(icon), value, el('span', {textContent: label}));
-      b.onclick = e => { const r = b.getBoundingClientRect(); card(r.left + r.width / 2, r.top - 300, label, (body, redraw) => it.fill(body, redraw)); pop?.box.classList.add('sumpop'); };
+      b.onclick = e => { const r = b.getBoundingClientRect(); card(r.left + r.width / 2, r.top - 300, label, (body, redraw) => it.fill(body, redraw), true); pop?.box.classList.add('sumpop'); pop?.redraw(); };
       node.append(b);
       return () => { value.textContent = it.value(); b.classList.toggle('sumhot', !!it.hot?.()); b.classList.toggle('sumwarn', !!it.warn?.()); };
     });

@@ -31,19 +31,28 @@ async function tablet(devices) {
     const sideKey = current === 'view3d' ? 'house' : current;                       // the 3D house shows the whole house's side column
     const isRoom = CONFIG.rooms.some(r => r.id === sideKey);
     if (!isRoom && current !== 'common') return;
+    const keep = {body: sideBody.scrollTop, tiles: sideBody.querySelector('.devsec .tiles')?.scrollTop || 0};      // read before the Devices list is moved into its new section
     sections = [...(isRoom ? roomSections(sideKey, devices) : Object.entries(blocks).map(([id, node]) => ({id, name: SIDE_NAMES[id], node, edit: commonMeta[id]}))),
-      ...addedSections(sideKey, devices), ...(isRoom ? [] : [commonDevices()])];
-    // keep what is on screen steady while the figures refresh: scroll places stay, and camera pictures that are already loaded are reused instead of reloading (which blacked them out)
-    const keep = {key: sideKey, body: sideBody.scrollTop, tiles: sideBody.querySelector('.devsec .tiles')?.scrollTop || 0};
-    const old = new Map([...sideBody.querySelectorAll('img[data-cam]')].map(i => [i.dataset.cam, i]));
+      ...addedSections(sideKey, devices), ...(isRoom ? [] : [...roomSections('common', devices).filter(s => ['status', 'motion'].includes(s.id)), commonDevices()])];
+    // keep what is on screen steady while the figures refresh: a section that looks the same as before is left alone (no flicker, scroll places stay, camera pictures do not reload)
+    const sig = n => (n.outerHTML || '').replace(/ src="[^"]*"/g, '');
     const nodes = arranged(sections, sideOf(sideKey)).map(s => s.node);
-    for (const n of nodes) for (const img of n.querySelectorAll?.('img[data-cam]') || []) { const was = old.get(img.dataset.cam); if (was && was !== img && was.complete && was.naturalWidth) { was.onclick = img.onclick; img.replaceWith(was); } }
-    if (nodes.length !== sideBody.children.length || nodes.some((n, i) => n !== sideBody.children[i])) sideBody.replaceChildren(...nodes);
-    if (drawnSide === sideKey) { sideBody.scrollTop = keep.body; const t = sideBody.querySelector('.devsec .tiles'); if (t) t.scrollTop = keep.tiles; }
+    const same = drawnSide === sideKey;
+    const now = [...sideBody.children];
+    nodes.forEach((n, i) => {
+      const was = same ? now[i] : null;
+      if (was && was !== n && !n.classList.contains('devsec') && sig(was) === sig(n)) { was._keep = true; nodes[i] = was; }
+    });
+    if (nodes.length !== now.length || nodes.some((n, i) => n !== now[i])) {
+      for (const n of now) if (!nodes.includes(n)) n.remove();
+      nodes.forEach((n, i) => { if (sideBody.children[i] !== n) sideBody.insertBefore(n, sideBody.children[i] || null); });
+    }
+    if (same) { sideBody.scrollTop = keep.body; const t = sideBody.querySelector('.devsec .tiles'); if (t) t.scrollTop = keep.tiles; }
     drawnSide = sideKey;
-    // one rule everywhere: the Devices list takes the room that is left and scrolls on its own; when the sections above it already fill the column, the whole column scrolls instead
-    sideBody.classList.remove('flow');
-    requestAnimationFrame(() => { sideBody.classList.toggle('flow', sideBody.scrollHeight > sideBody.clientHeight + 2); if (drawnSide === sideKey) { sideBody.scrollTop = keep.body; } });
+    // one rule everywhere: the Devices list takes the room that is left (at least its minimum) and scrolls on its own; when the sections above it already fill the column, the whole column scrolls instead
+    const above = [...sideBody.children].filter(c => !c.classList.contains('devsec')), gap = parseFloat(getComputedStyle(sideBody).rowGap) || 8;
+    const need = above.reduce((a, c) => a + c.offsetHeight + gap, 0) + 300;
+    sideBody.classList.toggle('flow', sideBody.querySelector('.devsec') ? need > sideBody.clientHeight : false);
   };
   let drawnSide = null;
   // the Common Area's devices as tiles, like the Devices section of a room

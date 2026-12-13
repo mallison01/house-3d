@@ -64,6 +64,10 @@ function roomSections(roomId, devices) {
     ...status.slice(0, 8).map(w => ({key: w.d.id, name: nameOf(w.d), node: rsLine(nameOf(w.d).replace(/ (Sensor|Door Sensor)$/, ''), w.text, e => deviceCard(w.d, e.clientX, e.clientY), w.hot)}))], devices, deviceLine, () => true,
     [...(garageDoor ? [{key: garageDoor.id, name: 'Garage Door'}] : []), ...watched.map(w => ({key: w.d.id, name: nameOf(w.d)}))]);
   if ((garageDoor && garageUp) || status.length || statusParts.extra.length) add('status', statusTitle, rsSection(statusTitle, ...statusParts.all), statusParts.edit);
+  // every motion and occupancy sensor of the place is listed too, so it is clear they exist: the ones that are active sit under Open or Active, the rest here
+  const calm = watched.filter(w => w.d.kind === 'motion' && !w.hot);
+  const calmParts = cardParts(roomId, 'motion', calm.map(w => ({key: w.d.id, name: nameOf(w.d), node: rsLine(nameOf(w.d).replace(/ (Sensor|Door Sensor)$/, ''), w.text, e => deviceCard(w.d, e.clientX, e.clientY), false, tileIconFor('motion'))})), devices, deviceLine, () => true, calm.map(w => ({key: w.d.id, name: nameOf(w.d)})));
+  if (calm.length || calmParts.extra.length) add('motion', 'Motion Sensors', rsSection('Motion Sensors', ...calmParts.all), calmParts.edit);
   const applianceLine = a => { const s = applianceState(a); return {key: a.name, name: a.name, node: rsLine(a.name, `${s.text} · door ${s.open ? 'open' : 'shut'}`, null, s.kind === 'done' || s.kind === 'run', a.icon || tileIconFor('appliances'))}; };
   if (whole || roomId === 'laundry') {
     const parts = cardParts(roomId, 'appliances', (whole ? CONFIG.appliances : CONFIG.appliances.slice(1)).map(applianceLine), devices);

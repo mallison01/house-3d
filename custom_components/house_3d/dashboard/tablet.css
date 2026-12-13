@@ -1027,3 +1027,14 @@ body.tablet.editing:not(.phone) #side { bottom: 88px; }
 .mapavatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; display: grid; place-items: center; font-weight: 700; color: #fff; }
 .mapavatar.zoneav { background: #1b2638; border: 1.5px solid #4dabf7; }
 .mapavatar .ic svg { width: 22px; height: 22px; fill: #cfe6ff; }
+
+/* the Common Area's top buttons also run the full width above the side column, like every other room */
+body.tablet:not(.phone):not(.sidehidden)[data-view=common] #main { padding-right: 0; }
+body.tablet:not(.phone):not(.sidehidden)[data-view=common] #ctabs { padding-right: 64px; }
+body.tablet:not(.phone):not(.sidehidden)[data-view=common] #stage { margin-right: 368px; }
+body.tablet:not(.phone):not(.sidehidden)[data-view=common] #summary { margin: 0 368px 2px 0; max-width: none; width: calc(100% - 368px); }
+body.tablet:not(.phone):not(.sidehidden)[data-view=common] nav { margin-right: 368px; }
+
+/* device tiles in the side column: one size, rows do not stretch to fill the list */
+.devsec .tiles, .rs .tiles { align-content: start; grid-auto-rows: 66px; }
+.devsec .tiles > button, .devsec .tiles > div { min-height: 0; height: 100%; overflow: hidden; }
