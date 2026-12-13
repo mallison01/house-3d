@@ -78,6 +78,6 @@ function roomSections(roomId, devices) {
   const cameras = here.filter(d => d.kind === 'camera');
   const camParts = cardParts(roomId, 'cameras', cameras.slice(0, 8).map(d => ({key: d.id, name: d.name, node: cameraTile(d)})), devices, cameraTile, d => d.kind === 'camera', cameras.map(d => ({key: d.id, name: d.name})));
   if (cameras.length || camParts.extra.length) add('cameras', 'Cameras', rsSection('Cameras', el('div', {className: 'rscams'}, ...camParts.all)), camParts.edit);
-  if (sideTiles && sideTiles.key === roomId) { const sec = rsSection('Devices', sideTiles.node); sec.classList.add('devsec'); add('tiles', 'Devices', sec); }
+  if (sideTiles && sideTiles.key === roomId) { if (!sideTiles.section) { sideTiles.section = rsSection('Devices', sideTiles.node); sideTiles.section.classList.add('devsec'); } add('tiles', 'Devices', sideTiles.section); }       // one section for the whole visit, so a refresh never rebuilds it
   return out;
 }

@@ -56,10 +56,11 @@ async function tablet(devices) {
   };
   let drawnSide = null;
   // the Common Area's devices as tiles, like the Devices section of a room
+  let commonList = null, commonSection = null;
   const commonDevices = () => {
-    const list = el('div', {className: 'tiles'});
-    fillTiles(list, devices, devicesIn(devices, 'common').filter(d => d.kind !== 'light' && roomKeyOf(d) === 'common'), 'common');
-    return {id: 'tiles', name: 'Devices', node: box('rs devsec', el('h4', {textContent: 'Devices'}), list)};
+    if (!commonList) { commonList = el('div', {className: 'tiles'}); commonSection = box('rs devsec', el('h4', {textContent: 'Devices'}), commonList); }
+    fillTiles(commonList, devices, devicesIn(devices, 'common').filter(d => d.kind !== 'light' && roomKeyOf(d) === 'common'), 'common');
+    return {id: 'tiles', name: 'Devices', node: commonSection};
   };
   const go = goPage = async id => {
     closePop();

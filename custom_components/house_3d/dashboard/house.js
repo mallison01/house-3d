@@ -510,7 +510,10 @@ function fillTiles(list, devices, here, roomId) {
     pressable(tile, e => deviceCard(d, e.clientX, e.clientY), quickToggle(d, devices));
     return tile;
   }));
-  if (fresh.innerHTML !== list.innerHTML) list.replaceChildren(...fresh.childNodes);       // unchanged tiles are left alone
+  // only the tiles whose look changed are replaced (like Home Assistant's own cards), so nothing flashes and the list keeps its scroll place
+  const now = [...list.children], next = [...fresh.children];
+  if (now.length !== next.length) list.replaceChildren(...next);
+  else next.forEach((n, i) => { if (now[i].outerHTML !== n.outerHTML) now[i].replaceWith(n); });
 }
 let sideTiles = null;        // {key, node}: the device tiles of the place on screen; the side column shows them under Devices
 async function houseView(page, devices, roomId, go) {
