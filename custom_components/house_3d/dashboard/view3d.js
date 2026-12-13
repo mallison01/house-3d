@@ -87,7 +87,7 @@ function v3Spot(st, THREE, id) {
 function v3Go(st, THREE, id, glide = true) {
   st.walk?.stop();
   const to = v3Spot(st, THREE, id);
-  st.view = id; v3Mark(st); changed();                         // the side column follows the place
+  st.view = id; v3Mark(st); changed(); st.refresh?.();                         // the side column follows the place
   if (st.roof && to.roof !== undefined && CONFIG.view3d.viewsSetRoof) { st.roof.visible = to.roof; st.onRoof?.(); }       // only when Setup says views also set the roof; by default a view button only moves the camera
   const from = {pos: st.camera.position.clone(), target: st.controls.target.clone()}, t0 = performance.now(), ms = glide ? CONFIG.view3d.glideMs : 0;
   const step = now => {
@@ -120,7 +120,7 @@ function v3Bar(bar, st, THREE) {
   st.onWalk();
   const hiddenButton = button('', () => { st.showHidden = !st.showHidden; st.onHidden(); st.place?.(); });
   st.onHidden = () => { hiddenButton.textContent = st.showHidden ? 'Hide Hidden Fixtures' : 'Show Hidden Fixtures'; hiddenButton.classList.toggle('on', !!st.showHidden); };
-  st.onHidden();
+  st.hiddenButton = hiddenButton; hiddenButton.hidden = !editing; st.onHidden();
   const tools = [
     walkButton,
     ...(viewer().admin ? [hiddenButton] : []),
@@ -205,9 +205,10 @@ function v3FloorLight(st, THREE, devices, night) {
     for (const [x, y] of d.points) (byRoom[roomKeyOf(d)] ||= []).push({x: x * k, z: y * k, s: bright, color});
     // a light below the ceiling (a cabinet strip, a lamp) also glows where it is, since the floor is too far to show it
     const outdoors = roomKeyOf(d) === 'outside';
-    if (outdoors) d.points.forEach(([x, y], i) => {                  // an outside light (eaves, porch, sconce) glows where it is and lights the ground under it, at any height
-      halos.push({key: d.id + i, x: x * k, y: d.z ?? 8, z: y * k, s: bright, color, size: cfg.outsideHaloSize ?? 6});
-      halos.push({key: d.id + i + 'g', x: x * k, y: 0.15, z: y * k, s: bright * (cfg.outsideGroundStrength ?? 0.6), color, size: (cfg.outsideHaloSize ?? 6) * 1.8});
+    if (outdoors && st.view !== 'outside') { /* outside lights only glow on the Outside view */ }
+    else if (outdoors) d.points.forEach(([x, y], i) => {                  // an outside light (eaves, porch, sconce) glows where it is and lights the ground under it, at any height
+      halos.push({key: d.id + i, x: x * k, y: d.z ?? 8, z: y * k, s: bright, color, size: cfg.outsideHaloSize ?? 2.5});
+      halos.push({key: d.id + i + 'g', x: x * k, y: 0.15, z: y * k, s: bright * (cfg.outsideGroundStrength ?? 0.35), color, size: (cfg.outsideHaloSize ?? 2.5) * 1.6});
     });
     else if ((d.z ?? 8) <= (cfg.haloMaxHeight ?? 6)) d.points.forEach(([x, y], i) => halos.push({key: d.id + i, x: x * k, y: d.z ?? 4, z: y * k, s: bright, color}));
   }
@@ -377,16 +378,18 @@ function v3Items(st, THREE, devices, wrap) {
   // furniture is hidden, in every view and with the roof on or off. Setup > 3D House can also limit a room view to that room's buttons (off by default).
   const eye = new THREE.Vector3();
   st.place = () => {
+    if (!editing && st.showHidden) { st.showHidden = false; st.onHidden?.(); }
+    st.hiddenButton && (st.hiddenButton.hidden = !editing);
     const w = st.canvas.clientWidth, h = st.canvas.clientHeight, v = new THREE.Vector3(), view = st.view ?? '', solid = cfg.hideBehind !== false && occ.update();
     for (const it of st.items) {
       let here = !cfg.onlyRoom || view === '' || it.key === view;
       if (it.drag?.id?.startsWith('L:outside:') && view !== 'outside') here = false;      // the outside lights button belongs to the Outside view only
-      if (it.hiddenFixture && !st.showHidden) here = false;
+      if (it.hiddenFixture && !(st.showHidden && editing)) here = false;        // hidden fixtures only appear while editing, with the toggle on
       v.copy(it.at).project(st.camera);
       let show = here && v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05;
       let behind = false;
       if (show && solid) behind = occ.hidden(v.x, v.y, -eye.copy(it.at).applyMatrix4(st.camera.matrixWorldInverse).z);
-      if (behind) show = !!st.showHidden;              // while editing, Show Hidden Fixtures keeps the buttons behind walls on screen (dashed) so they can be placed
+      if (behind) show = !!(st.showHidden && editing);              // while editing, Show Hidden Fixtures keeps the buttons behind walls on screen (dashed) so they can be placed
       it.node.classList.toggle('behind', behind && show);
       it.node.style.display = show ? '' : 'none';
       if (show) { it.node.style.left = (v.x + 1) / 2 * w + 'px'; it.node.style.top = (1 - v.y) / 2 * h + 'px'; }

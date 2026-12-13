@@ -1103,3 +1103,6 @@ body.tablet .mapitem { background: transparent !important; border: 0 !important;
 body.tablet .mapitem.on { background: #ffffff14 !important; }
 .v3pins .hiddenfix { outline: 2px dashed #ffd24a; outline-offset: 2px; opacity: .85; }
 .sectile.trimming { outline: 2px dashed #ff8a6b; outline-offset: -2px; }
+.screen.hasart { background-size: cover; background-position: center; }
+.screen.hasart > div { align-self: end; width: 100%; padding: 8px; background: linear-gradient(transparent, #000c); border-radius: 0 0 10px 10px; }
+.npart:empty { display: none; }

@@ -151,9 +151,9 @@ function playingSource(id) {
 }
 const APP_NAMES = {'com.mb.android': 'Emby', 'com.plexapp.android': 'Plex', 'com.google.android.youtube.tv': 'YouTube', 'com.netflix.ninja': 'Netflix', 'com.amazon.amazonvideo.livingroom': 'Prime Video', 'com.disney.disneyplus': 'Disney+', 'com.hulu.livingroomplus': 'Hulu', 'com.spotify.tv.android': 'Spotify'};
 const appName = s => APP_NAMES[s.app_id] || APP_NAMES[s.app_name] || s.app_name || '';
-function nowPlaying(id) {
+function nowPlaying(id, screenHasArt) {
   const base = S(id), src = playingSource(id), s = src === id ? base : {...base, ...S(src)}, on = isOn(id), title = s.media_title || appName(base) || '', sub = [s.media_series_title || s.media_artist, s.media_season ? 'Season ' + s.media_season : '', s.media_album_name, appName(base) && s.media_title ? appName(base) : ''].filter(Boolean).join(' · ');
-  const art = s.entity_picture ? el('img', {className: 'npart', src: s.entity_picture, alt: ''}) : el('div', {className: 'npart none', textContent: '🎬'});
+  const art = screenHasArt && s.entity_picture ? el('span', {className: 'npart'}) : s.entity_picture ? el('img', {className: 'npart', src: s.entity_picture, alt: ''}) : el('div', {className: 'npart none', textContent: '🎬'});
   const clock = v => { v = Math.max(0, Math.round(v || 0)); const h = Math.floor(v / 3600), m = Math.floor(v % 3600 / 60), x = v % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
   const bar = el('div', {className: 'npbar'}, el('i')), times = el('small', {className: 'nptimes'});
   const tick = () => {

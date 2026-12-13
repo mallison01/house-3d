@@ -87,8 +87,10 @@ const pickMedia = name => { mediaPick = name; try { localStorage.setItem('house3
 
 function screenArt(m) {
   const id = player(m), s = S(id), on = isOn(id);
-  const playing = s.media_title || s.app_name || s.source;
-  const art = el('div', {className: 'screen' + (on ? ' on' : '') + (m.zones ? ' receiver' : '')});
+  const src = playingSource(id), p = src === id ? s : {...s, ...S(src)}, picture = on && !m.zones && p.entity_picture;
+  const playing = p.media_title || appName(s) || s.source;
+  const art = el('div', {className: 'screen' + (on ? ' on' : '') + (m.zones ? ' receiver' : '') + (picture ? ' hasart' : '')});
+  if (picture) art.style.backgroundImage = `url(${JSON.stringify(picture)})`;
   art.style.setProperty('--c', on ? appLook(playing || '')[2] : '#232936');
   if (m.zones) art.innerHTML = `<div class="lcd"><b>${on ? clean(String(s.source || 'On').split(' ···')[0]) : 'STANDBY'}</b><span>${on ? clean(String(s.sound_mode || '').split(' ···')[0]) + ' · VOL ' + round((s.volume_level ?? 0.3) * 100) : ''}</span></div><i class="knob3"></i>`;
   else art.innerHTML = `<div><b>${on ? clean(playing || 'On') : s.state === 'unavailable' ? 'Not responding' : 'Off'}</b><span>${on ? pretty(s.state) : ART[m.name] || '📺'}</span></div>`;
@@ -105,7 +107,7 @@ function mediaPage(page) {
     const key = remoteKey(id, sent);
     const power_ = button('⏻  ' + (on ? 'Turn Off' : 'Turn On'), () => { put(id, {state: on ? 'off' : 'on'}); draw(); }, on, 'powerbig');
     const virtual = useVirtual();
-    const left = box('now', screenArt(m), power_, nowPlaying(id), el('span', {textContent: 'Volume'}), volume(id), sent);
+    const left = box('now', screenArt(m), power_, nowPlaying(id, true), el('span', {textContent: 'Volume'}), volume(id), sent);
     const middle = virtual ? box('remote popbody', remoteSwitch(draw)) : box('remote popbody', remoteSwitch(draw),
       ...(m.remote ? [el('div', {className: 'ring'}, key('▲', 'Up', 'up'), key('◀', 'Left', 'left'), key('OK', 'Select', 'ok'), key('▶', 'Right', 'right'), key('▼', 'Down', 'down')),
         row(key('↩ Back', 'Back'), key('⌂ Home', 'Home'), key('☰ Menu', 'Menu'))] : []),

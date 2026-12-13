@@ -254,9 +254,9 @@ function houseLighting(root, devices, outside, plan, pack) {
   // outside lights (eaves, porch, sconces) have no rendered picture, so each glows as a soft circle where it is, on every view that shows the outside
   const out = (() => {
     const v3 = CONFIG.view3d, k = v3.feetPerPlanUnit || 1, cam = pack ? cameraOf(pack) : null, list = [];
-    for (const d of devices.filter(x => x.kind === 'light' && x.points?.length && roomKeyOf(x) === 'outside')) d.points.forEach(([x, y], i) => {
+    for (const d of outside ? devices.filter(x => x.kind === 'light' && x.points?.length && roomKeyOf(x) === 'outside') : []) d.points.forEach(([x, y], i) => {
       const at = cam ? cam.at(x, y, Math.min(d.z || 0, 8.5)) : [x, y], edge = cam ? cam.at(x + 1, y, Math.min(d.z || 0, 8.5)) : [x + 1, y];
-      const r = (v3.outsideHaloSize ?? 6) / k * Math.max(0.2, Math.hypot(edge[0] - at[0], edge[1] - at[1])), id = `outglow-${d.id.replace(/\W/g, '_')}-${i}`;
+      const r = (v3.outsideHaloSize ?? 2.5) / k * Math.max(0.2, Math.hypot(edge[0] - at[0], edge[1] - at[1])), id = `outglow-${d.id.replace(/\W/g, '_')}-${i}`;
       const g = svg('radialGradient', {id}, defs), stop = svg('stop', {offset: '0%', 'stop-color': '#ffe2b0', 'stop-opacity': 1}, g);
       svg('stop', {offset: '100%', 'stop-color': '#ffe2b0', 'stop-opacity': 0}, g);
       list.push({d, stops: [...g.children], node: svg('circle', {cx: at[0], cy: at[1], r, fill: `url(#${id})`, opacity: 0, 'pointer-events': 'none'}, added)});
@@ -297,7 +297,7 @@ function houseLighting(root, devices, outside, plan, pack) {
       const ids = o.d.entities.filter(e => e.startsWith('light.') && !e.includes('_segment_') && snap.states[e]), lit = ids.filter(e => S(e).state === 'on');
       const level = lit.length ? (S(lit[0]).brightness ?? 255) / 255 : 0, lo = CONFIG.glowMin ?? 0.35, col = (lit[0] && colorOf(lit[0])) || '#ffe2b0';
       o.stops.forEach(t => t.setAttribute('stop-color', col));
-      o.node.setAttribute('opacity', lit.length ? Math.min(1, (CONFIG.glowStrength ?? 1) * (lo + (1 - lo) * level) * (CONFIG.view3d.outsideGroundStrength ?? 0.6) * (0.35 + 0.65 * (1 - day))).toFixed(3) : 0);
+      o.node.setAttribute('opacity', lit.length ? Math.min(1, (CONFIG.glowStrength ?? 1) * (lo + (1 - lo) * level) * (CONFIG.view3d.outsideGroundStrength ?? 0.35) * (0.35 + 0.65 * (1 - day))).toFixed(3) : 0);
     }
   };
 }
