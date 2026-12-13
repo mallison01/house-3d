@@ -42,6 +42,7 @@ const DEFAULTS = {
   // the plan: rooms and their rectangles in plan units (x east, y south), the shared common area, and which Home Assistant areas belong to which room
   rooms: [{id: 'house', name: 'Whole House'}, {id: 'outside', name: 'Outside'}],
   commonRects: [],
+  houseRects: [[326, 224, 1215, 645], [170, 645, 1215, 1092]],       // the whole footprint of the house on the plan, halls and walls included (the weather stays outside it)
   areaRooms: {},
   roomSensor: {},     // room id -> the name of its temperature line in roomTemps
   roomTv: {},               // room id -> the media player's name for its TV remote button
