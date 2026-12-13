@@ -21,6 +21,11 @@ const DEFAULTS = {
   calendarHide: [],                                    // calendar entities left off the Calendar page
   restAfterSec: 120,                                   // back to the home screen after this many quiet seconds (0 = never)
   cameras: [],   // [camera id (cam_<id>.jpg), name]
+  // fridges and freezers watched by a status helper (Normal, Warning, Critical, Sensor Offline); room: where its side column shows it (the Whole House and Common Area always do). They join the appliance lists everywhere
+  coolers: [
+    {name: 'Kitchen Fridge', icon: 'mdi:fridge', status: 'input_select.kitchen_fridge_status'},
+    {name: 'Garage Deep Freezer', icon: 'mdi:fridge', room: 'garage', status: 'input_select.garage_deep_freezer_status'},
+  ],
   appliances: [],
   // [name, thermostat entity, temperature sensor, humidity sensor] and [name, temperature sensor, x, y on the plan]
   climates: [],
@@ -81,7 +86,13 @@ const mergeConfig = (base, over) => {
   for (const [k, v] of Object.entries(over || {})) out[k] = v && typeof v === 'object' && !Array.isArray(v) && out[k] && typeof out[k] === 'object' && !Array.isArray(out[k]) ? {...out[k], ...v} : v;
   return out;
 };
-const applyConfig = () => { CONFIG = mergeConfig(DEFAULTS, layout.config); };
+const COOLER_RULE = {id: 'coolers', enabled: true, name: 'Fridge or Freezer Problem', entities: [], op: 'not', value: '✅ Normal', forSec: 120, severity: 'critical', message: '{name} reports {value}', where: ['banner', 'popup', 'sound'], screens: ['wall', 'phone', 'pc']};
+const applyConfig = () => {
+  CONFIG = mergeConfig(DEFAULTS, layout.config);
+  // fridges and freezers always join the appliances, and their alert rule is added when a saved rule list does not have it yet (turn it off with its Enabled switch)
+  CONFIG.appliances = [...CONFIG.appliances.filter(a => !a.cooler), ...(CONFIG.coolers || []).map(c => ({...c, cooler: true}))];
+  if (!CONFIG.alerts.rules.some(r => r.id === 'coolers')) CONFIG.alerts.rules = [...CONFIG.alerts.rules, {...COOLER_RULE, entities: (CONFIG.coolers || []).map(c => c.status)}];
+};
 function setConfig(key, value) {                       // save one setting; value null puts the default back
   layout.config = {...layout.config};
   if (value === null) delete layout.config[key]; else layout.config[key] = value;
