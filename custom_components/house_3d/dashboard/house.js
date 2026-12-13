@@ -757,25 +757,26 @@ async function houseView(page, devices, roomId, go) {
     saveLayout(); draw();
   }, true);
   const tiles = () => fillTiles(list, devices, here, roomId);
-  // rain, snow and fog on every picture: around the house, and a little over the rooms of the top-down plans (the rooms have no roof there)
+  // rain, snow and fog on every picture, kept off the rooms: a room picture keeps it out of that room, the whole-house picture out of the whole footprint,
+  // and the top-down plans out of every room rectangle. Rectangles are projected through the picture's own camera when it has one.
+  const dryRects = () => room.rects ? room.rects : outside ? null : [...(CONFIG.houseRects || []), ...CONFIG.commonRects, ...CONFIG.rooms.flatMap(r => r.rects || [])];
   weatherLayer(holder, (ctx, canvas) => {
-    const m = root.getScreenCTM(), box = canvas.getBoundingClientRect();
-    if (!m) return;
-    const k = canvas.width / (box.width || 1);
-    if (pack && !outside && room.rects) {            // a room picture: the weather stays outside the room's walls, like the Common Area
-      const pts = (room.rects || []).flatMap(([a, b, c, d]) => [0, 8].flatMap(z => [[a, b], [c, b], [c, d], [a, d]].map(([x, y]) => cam.at(x, y, z))));
-      if (pts.length < 3) return;
+    const m = root.getScreenCTM(), box = canvas.getBoundingClientRect(), rects = dryRects();
+    if (!m || !rects) return;
+    const k = canvas.width / (box.width || 1), pad = 6;
+    const toCanvas = ([x, y]) => [(x * m.a + m.e - box.left) * k, (y * m.d + m.f - box.top) * k];
+    const turn = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
+    const half = list => { const h = []; for (const p of list) { while (h.length > 1 && turn(h.at(-2), h.at(-1), p) <= 0) h.pop(); h.push(p); } h.pop(); return h; };
+    for (const [a, b, c, d] of rects) {
+      const corners = [[a - pad, b - pad], [c + pad, b - pad], [c + pad, d + pad], [a - pad, d + pad]];
+      const pts = cam ? [0, 8].flatMap(z => corners.map(([x, y]) => cam.at(x, y, z))) : corners;
       pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
-      const turn = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
-      const half = list => { const h = []; for (const p of list) { while (h.length > 1 && turn(h.at(-2), h.at(-1), p) <= 0) h.pop(); h.push(p); } h.pop(); return h; };
-      [...half(pts), ...half([...pts].reverse())].forEach(([x, y], i) => { const X = (x * m.a + m.e - box.left) * k, Y = (y * m.d + m.f - box.top) * k; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
+      const hull = cam ? [...half(pts), ...half([...pts].reverse())] : pts.length ? [pts[0], pts[1], pts[2], pts[3]] : [];
+      const poly = cam ? hull : [[a - pad, b - pad], [c + pad, b - pad], [c + pad, d + pad], [a - pad, d + pad]];
+      poly.forEach((q, n) => { const [X, Y] = toCanvas(q); n ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
       ctx.closePath();
-      return;
     }
-    if (pack && room.rects) return;
-    for (const [a, b, c, d] of [...CONFIG.houseRects || [], ...CONFIG.commonRects, ...CONFIG.rooms.flatMap(r => r.rects || [])])
-      ctx.rect((a * m.a + m.e - box.left) * k, (b * m.d + m.f - box.top) * k, (c - a) * m.a * k, (d - b) * m.d * k);
-  }, {keep: pack && room.rects ? 0 : CONFIG.rainOverHouse ?? 0});
+  }, {keep: CONFIG.rainOverHouse ?? 0});
   holder.append(el('span', {className: 'outsidenow', textContent: outsideText()}));
   draw();
   requestAnimationFrame(draw);                         // once more now that the tiles have taken their space
