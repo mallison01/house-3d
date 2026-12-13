@@ -12,6 +12,7 @@ const rsSection = (title, ...children) => {
 // one tile style everywhere: picture (when there is one), name, state
 const rsLine = (name, value, onclick, hot, icon) => el(onclick ? 'button' : 'div', {className: 'sectile' + (hot ? ' open' : '') + (icon ? '' : ' noicon'), onclick}, ...(icon ? [iconEl(icon)] : []), name instanceof Node ? el('span', {}, name) : el('span', {textContent: name}), el('b', {textContent: value}));
 
+const roomTiles = {};           // the Devices list of each place when it is shown from the 3D house
 // the sections for a place: [{id, name, node}]
 function roomSections(roomId, devices) {
   const whole = roomId === 'house', outsideRoom = roomId === 'outside';
@@ -79,5 +80,11 @@ function roomSections(roomId, devices) {
   const camParts = cardParts(roomId, 'cameras', cameras.slice(0, 8).map(d => ({key: d.id, name: d.name, node: cameraTile(d)})), devices, cameraTile, d => d.kind === 'camera', cameras.map(d => ({key: d.id, name: d.name})));
   if (cameras.length || camParts.extra.length) add('cameras', 'Cameras', rsSection('Cameras', el('div', {className: 'rscams'}, ...camParts.all)), camParts.edit);
   if (sideTiles && sideTiles.key === roomId) { if (!sideTiles.section) { sideTiles.section = rsSection('Devices', sideTiles.node); sideTiles.section.classList.add('devsec'); } add('tiles', 'Devices', sideTiles.section); }       // one section for the whole visit, so a refresh never rebuilds it
+  else if (!whole && (outsideRoom || CONFIG.rooms.find(r => r.id === roomId)?.rects)) {      // the 3D house: the same Devices list, kept per place
+    const c = roomTiles[roomId] ??= {list: el('div', {className: 'tiles'})};
+    fillTiles(c.list, devices, here, roomId);
+    if (!c.section) { c.section = rsSection('Devices', c.list); c.section.classList.add('devsec'); }
+    add('tiles', 'Devices', c.section);
+  }
   return out;
 }

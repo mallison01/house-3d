@@ -87,7 +87,7 @@ function v3Spot(st, THREE, id) {
 function v3Go(st, THREE, id, glide = true) {
   st.walk?.stop();
   const to = v3Spot(st, THREE, id);
-  st.view = id; v3Mark(st);
+  st.view = id; v3Mark(st); changed();                         // the side column follows the place
   if (st.roof && to.roof !== undefined && CONFIG.view3d.viewsSetRoof) { st.roof.visible = to.roof; st.onRoof?.(); }       // only when Setup says views also set the roof; by default a view button only moves the camera
   const from = {pos: st.camera.position.clone(), target: st.controls.target.clone()}, t0 = performance.now(), ms = glide ? CONFIG.view3d.glideMs : 0;
   const step = now => {
@@ -118,8 +118,12 @@ function v3Bar(bar, st, THREE) {
   const walkButton = button('', () => v3Walk(st, THREE));
   st.onWalk = () => { walkButton.textContent = st.walk ? (CONFIG.view3d.words?.exitWalk ?? 'Leave Walk Through') : (CONFIG.view3d.words?.walk ?? 'Walk Through'); };
   st.onWalk();
+  const hiddenButton = button('', () => { st.showHidden = !st.showHidden; st.onHidden(); st.place?.(); });
+  st.onHidden = () => { hiddenButton.textContent = st.showHidden ? 'Hide Hidden Fixtures' : 'Show Hidden Fixtures'; hiddenButton.classList.toggle('on', !!st.showHidden); };
+  st.onHidden();
   const tools = [
     walkButton,
+    ...(viewer().admin ? [hiddenButton] : []),
     ...(st.roof ? [roofButton] : []),
     ...(viewer().admin ? [button(v3Words('saveView'), () => {
       const name = prompt(v3Words('saveViewAsk'), spots[0][1]);
@@ -241,6 +245,8 @@ function v3Items(st, THREE, devices, wrap) {
   wrap.append(panel);
   // the 3D position panel for the button being edited: height, nudge, snap
   const drawPanel = item => {
+    if (!panel.isConnected) wrap.append(panel);
+    if (!pop?.box.contains(panel)) panel.classList.remove('docked');
     panel.hidden = !editing || !item;
     v3Gizmo(st, panel.hidden ? null : item);
     if (panel.hidden) return;
@@ -254,7 +260,7 @@ function v3Items(st, THREE, devices, wrap) {
     if (v3PanelAt.left != null) { panel.style.left = v3PanelAt.left + 'px'; panel.style.top = v3PanelAt.top + 'px'; panel.style.right = 'auto'; }
     panel.replaceChildren(title, field('Height (feet)', height),
       el('div', {className: 'nudge'}, button('Higher', nudge(0, 0, n)), button('North', nudge(0, -n, 0)), button('Lower', nudge(0, 0, -n)), button('West', nudge(-n, 0, 0)), button('South', nudge(0, n, 0)), button('East', nudge(n, 0, 0))),
-      ...[v3CamControls(item.drag, () => drawPanel(item))].filter(Boolean),
+      ...(String(item.drag.id).startsWith('D:') ? [] : [v3CamControls(item.drag, () => drawPanel(item))]).filter(Boolean),       // a device's own menu already has the camera controls
       field('Snap to Surfaces', choice([[true, 'On'], [false, 'Off']], cfg.snap !== false, v => { setConfigIn('view3d', 'snap', v); drawPanel(item); })),
       button('Done', () => { st.selId = ''; drawPanel(null); v3AimHandle(st); }));
   };
@@ -277,7 +283,7 @@ function v3Items(st, THREE, devices, wrap) {
       const move = m => { if (Math.hypot(m.clientX - from[0], m.clientY - from[1]) > 6) { moved = true; const s = spot(m); if (s) { at.set(s.plan[0] * k, s.z ?? at.y, s.plan[1] * k); st.place(); } } };
       const up = m => {
         removeEventListener('pointermove', move);
-        if (!moved) { st.selId = drag.id; drawPanel(item); v3AimHandle(st); return drag.edit(m); }
+        if (!moved) { st.selId = drag.id; drawPanel(item); v3AimHandle(st); const opened = drag.edit(m); if (pop?.box && !panel.hidden) { pop.box.append(panel); panel.classList.add('docked'); } return opened; }       // one menu: the position controls ride inside the button's own card
         const s = spot(m); if (s) drag.save(s.plan, s.z);
         st.selId = drag.id; st.rebuild();
       };
@@ -359,7 +365,10 @@ function v3Items(st, THREE, devices, wrap) {
       const here = !cfg.onlyRoom || view === '' || it.key === view;
       v.copy(it.at).project(st.camera);
       let show = here && v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05;
-      if (show && solid) show = !occ.hidden(v.x, v.y, -eye.copy(it.at).applyMatrix4(st.camera.matrixWorldInverse).z);
+      let behind = false;
+      if (show && solid) behind = occ.hidden(v.x, v.y, -eye.copy(it.at).applyMatrix4(st.camera.matrixWorldInverse).z);
+      if (behind) show = !!(st.showHidden && editing);              // while editing, Show Hidden Fixtures keeps the buttons behind walls on screen (dashed) so they can be placed
+      it.node.classList.toggle('behind', behind && show);
       it.node.style.display = show ? '' : 'none';
       if (show) { it.node.style.left = (v.x + 1) / 2 * w + 'px'; it.node.style.top = (1 - v.y) / 2 * h + 'px'; }
     }

@@ -11,6 +11,8 @@ const DEFAULTS = {
   roomTabTemps: true,                                  // show each area's temperature on its tab at the top
   redrawMs: 600,                                       // the screens redraw at most this often when Home Assistant reports changes (milliseconds)
   mediaRemoteStyle: 'compact',                         // 'compact' (short remote) or 'virtual' (the whole remote: number pad, channels, typing, what is playing)
+  planZoomStep: 0.85,                                  // how much each + or − press zooms the plan pictures (0.85 = 15% per press; closer to 1 is finer)
+  planWheelSpeed: 0.0015,                              // how fast the mouse wheel zooms the plan pictures (smaller is finer)
   rainOverHouse: 0,                                    // how much rain and snow shows over the rooms of the whole-house plan (0 = only in the yard, 1 = everywhere)
   glowStrength: 1,                                     // times the glow of every light on the pictures (an offset on top of its real brightness)
   glowMin: 0.35,                                       // the glow of a light at its lowest brightness, as a share of full (0 = glow follows the real level exactly)

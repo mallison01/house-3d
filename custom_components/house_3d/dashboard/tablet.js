@@ -28,9 +28,10 @@ async function tablet(devices) {
   // the side column of whatever is on screen: clock and people stay on top, the rest is arranged in Edit
   const drawSide = () => {
     if (!blocks) return;
-    const sideKey = current === 'view3d' ? 'house' : current;                       // the 3D house shows the whole house's side column
+    // the 3D house follows the place the camera is on, exactly like the simple view follows its room buttons
+    const sideKey = current === 'view3d' ? (V3.state?.view || 'house') : current;
     const isRoom = CONFIG.rooms.some(r => r.id === sideKey);
-    if (!isRoom && current !== 'common') return;
+    if (!isRoom && sideKey !== 'common') return;
     const keep = {body: sideBody.scrollTop, tiles: sideBody.querySelector('.devsec .tiles')?.scrollTop || 0};      // read before the Devices list is moved into its new section
     sections = [...(isRoom ? roomSections(sideKey, devices) : Object.entries(blocks).map(([id, node]) => ({id, name: SIDE_NAMES[id], node, edit: commonMeta[id]}))),
       ...addedSections(sideKey, devices), ...(isRoom ? [] : [...roomSections('common', devices).filter(s => ['status', 'motion'].includes(s.id)), commonDevices()])];

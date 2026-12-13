@@ -546,13 +546,14 @@ async function houseView(page, devices, roomId, go) {
   {
     root.classList.add('zoomable');
     const bar = el('div', {className: 'planzoom'}), apply = (v, soon) => { view = v; root.setAttribute('viewBox', v.join(' ')); bar.classList.toggle('zoomed', v[2] !== baseView[2]); reset.hidden = v[2] === baseView[2] && v[0] === baseView[0] && v[1] === baseView[1]; clearTimeout(apply.t); apply.t = setTimeout(() => drawNow(), soon ? 0 : 140); };
-    const zoomAt = (f, cx, cy) => { const w = Math.min(baseView[2] * 1.4, Math.max(baseView[2] / 10, view[2] * f)), k = w / view[2]; apply([cx - (cx - view[0]) * k, cy - (cy - view[1]) * k, w, view[3] * k]); };
+    const zoomAt = (f, cx, cy) => { const w = Math.min(baseView[2] * 1.4, Math.max(baseView[2] / 16, view[2] * f)), k = w / view[2]; apply([cx - (cx - view[0]) * k, cy - (cy - view[1]) * k, w, view[3] * k]); };
     const reset = button('Reset View', () => apply(baseView.slice(), true)); reset.classList.add('wide'); reset.hidden = true;
     const middle = () => [view[0] + view[2] / 2, view[1] + view[3] / 2];
-    bar.append(button('+', () => zoomAt(0.7, ...middle())), button('−', () => zoomAt(1 / 0.7, ...middle())), reset);
+    const step = Math.min(0.97, Math.max(0.5, CONFIG.planZoomStep ?? 0.85));      // Setup > General > Plan Zoom Step
+    bar.append(button('+', () => zoomAt(step, ...middle())), button('−', () => zoomAt(1 / step, ...middle())), reset);
     holder.append(bar);
     const at = e => new DOMPoint(e.clientX, e.clientY).matrixTransform(root.getScreenCTM().inverse());
-    root.addEventListener('wheel', e => { e.preventDefault(); const p = at(e); zoomAt(e.deltaY < 0 ? 0.85 : 1 / 0.85, p.x, p.y); }, {passive: false});
+    root.addEventListener('wheel', e => { e.preventDefault(); const p = at(e); zoomAt(Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * (CONFIG.planWheelSpeed ?? 0.0015)), p.x, p.y); }, {passive: false});
     root.addEventListener('dblclick', e => { if (!e.target.closest('.mark, .tag, .zone, .chip, g[class]')) apply(baseView.slice(), true); });
     root.addEventListener('pointerdown', e => {            // drag the empty picture to move it (buttons and tags keep their own drag)
       if (e.target.closest('.mark, .tag, .zone, .chip, .zonespot, [class*=spot]') || e.button) return;

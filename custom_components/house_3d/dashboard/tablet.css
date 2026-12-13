@@ -1034,3 +1034,16 @@ body.tablet:not(.phone):not(.sidehidden)[data-view=common] #ctabs { margin-right
 /* device tiles in the side column: one size, rows do not stretch to fill the list */
 .devsec .tiles, .rs .tiles { align-content: start; grid-auto-rows: 66px; }
 .devsec .tiles > button, .devsec .tiles > div { min-height: 0; height: 100%; overflow: hidden; }
+
+/* a big screen: the side column uses the full height beside the summary tiles and bottom bar, which stay centered under the picture and no longer reach it */
+@media (min-width: 1500px) { body.tablet:not(.phone):not(.editing) #side { bottom: 12px; } }
+/* the 3D buttons sit together from the left, not spread across the bar */
+.v3d .v3bar { justify-content: flex-start; }
+
+/* 3D editing: the position controls sit inside the button's own menu instead of a second panel */
+.v3edit.docked { position: static; width: auto; max-width: none; max-height: none; box-shadow: none; border: 0; border-top: 1px solid rgba(255, 255, 255, .18); border-radius: 0; background: transparent; padding: 8px 0 0; margin-top: 8px; right: auto; top: auto; }
+.v3pins .behind { opacity: .6; outline: 2px dashed #ffb020; outline-offset: 2px; }
+
+/* weather page: the camera and the radar share whatever height is left, so neither column scrolls at normal window sizes */
+.weatherpage .wcol > .camcard { flex: 1 1 0 !important; aspect-ratio: auto; width: 100%; min-height: 140px; }
+.weatherpage .wcol > .radar { flex: 1 1 0; min-height: 200px; height: auto; }
