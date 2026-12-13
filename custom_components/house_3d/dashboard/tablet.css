@@ -995,7 +995,9 @@ body.tablet:not(.phone)[data-page=view3d] #side { top: 104px; }
 /* side column: clock, people and the sections stay put; only the Devices list scrolls, and a column that is still too long scrolls with a slim bar */
 body.tablet:not(.phone) #side { overflow: hidden; bottom: 140px; }
 body.tablet:not(.phone) #sidebody { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #5a6680 transparent; padding-right: 2px; }
-body.tablet:not(.phone) #sidebody > .devsec { flex: 1 1 auto; min-height: 170px; display: flex; flex-direction: column; overflow: hidden; }
+body.tablet:not(.phone) #sidebody > .devsec { flex: 1 1 auto; min-height: 300px; display: flex; flex-direction: column; overflow: hidden; }
+body.tablet:not(.phone) #sidebody.flow > .devsec { flex: none; overflow: visible; }
+body.tablet:not(.phone) #sidebody.flow > .devsec .tiles { overflow: visible; max-height: none; }
 body.tablet:not(.phone) #sidebody > .devsec .tiles { flex: 1; min-height: 0; max-height: none; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #5a6680 transparent; }
 #sidebody::-webkit-scrollbar, .devsec .tiles::-webkit-scrollbar { width: 7px; }
 #sidebody::-webkit-scrollbar-thumb, .devsec .tiles::-webkit-scrollbar-thumb { background: #5a6680; border-radius: 4px; }

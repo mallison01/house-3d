@@ -33,8 +33,19 @@ async function tablet(devices) {
     if (!isRoom && current !== 'common') return;
     sections = [...(isRoom ? roomSections(sideKey, devices) : Object.entries(blocks).map(([id, node]) => ({id, name: SIDE_NAMES[id], node, edit: commonMeta[id]}))),
       ...addedSections(sideKey, devices), ...(isRoom ? [] : [commonDevices()])];
-    sideBody.replaceChildren(...arranged(sections, sideOf(sideKey)).map(s => s.node));
+    // keep what is on screen steady while the figures refresh: scroll places stay, and camera pictures that are already loaded are reused instead of reloading (which blacked them out)
+    const keep = {key: sideKey, body: sideBody.scrollTop, tiles: sideBody.querySelector('.devsec .tiles')?.scrollTop || 0};
+    const old = new Map([...sideBody.querySelectorAll('img[data-cam]')].map(i => [i.dataset.cam, i]));
+    const nodes = arranged(sections, sideOf(sideKey)).map(s => s.node);
+    for (const n of nodes) for (const img of n.querySelectorAll?.('img[data-cam]') || []) { const was = old.get(img.dataset.cam); if (was && was !== img && was.complete && was.naturalWidth) { was.onclick = img.onclick; img.replaceWith(was); } }
+    if (nodes.length !== sideBody.children.length || nodes.some((n, i) => n !== sideBody.children[i])) sideBody.replaceChildren(...nodes);
+    if (drawnSide === sideKey) { sideBody.scrollTop = keep.body; const t = sideBody.querySelector('.devsec .tiles'); if (t) t.scrollTop = keep.tiles; }
+    drawnSide = sideKey;
+    // one rule everywhere: the Devices list takes the room that is left and scrolls on its own; when the sections above it already fill the column, the whole column scrolls instead
+    sideBody.classList.remove('flow');
+    requestAnimationFrame(() => { sideBody.classList.toggle('flow', sideBody.scrollHeight > sideBody.clientHeight + 2); if (drawnSide === sideKey) { sideBody.scrollTop = keep.body; } });
   };
+  let drawnSide = null;
   // the Common Area's devices as tiles, like the Devices section of a room
   const commonDevices = () => {
     const list = el('div', {className: 'tiles'});
@@ -61,6 +72,7 @@ async function tablet(devices) {
       PAGES[id](page, devices, fn => { redrawPlan = fn; }); } catch (e) { console.error(e); page.replaceChildren(el('div', {className: 'panel'}, el('h3', {textContent: 'Not Available Yet'}), el('p', {textContent: 'This page needs data Home Assistant has not given it yet (' + (e.message || e) + ').'}))); }
     // the Live Sky button sits in the corner of the common area picture and at the top left of every plan picture
     if (id === 'common') $('#corner')?.prepend(sun); else if (room) page.querySelector('.planbox')?.append(sun);
+    drawnSide = null;
     drawSide();
     side.scrollTop = 0;
     document.body.scrollTop = 0;

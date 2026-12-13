@@ -26,7 +26,7 @@ const exteriorCamera = d => {
 };
 function devicesIn(devices, roomId) {
   const whole = !CONFIG.rooms.some(r => r.id === roomId) || roomId === 'house';
-  return devices.filter(d => d.points.length && (whole ? roomKeyOf(d) !== 'outside' : roomKeyOf(d) === roomId || (roomId === 'outside' && exteriorCamera(d))));
+  return devices.filter(d => d.points.length && (whole ? roomKeyOf(d) !== 'outside' : roomId === 'outside' ? roomKeyOf(d) === roomId || exteriorCamera(d) : roomKeyOf(d) === roomId && !exteriorCamera(d)));   // a camera that looks out from a room's wall belongs to Outside
 }
 // the devices of a room in the order the owner chose in Edit (Edit > Devices in This Room)
 const inOrder = (roomId, list) => arranged(list.map(d => ({id: d.id, d})), orderOf('tiles:' + roomId), true).map(x => x.d);
