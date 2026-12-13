@@ -762,7 +762,7 @@ async function houseView(page, devices, roomId, go) {
     const m = root.getScreenCTM(), box = canvas.getBoundingClientRect();
     if (!m) return;
     const k = canvas.width / (box.width || 1);
-    if (pack && !outside) {                           // a room picture: the weather stays outside the room's walls, like the Common Area
+    if (pack && !outside && room.rects) {            // a room picture: the weather stays outside the room's walls, like the Common Area
       const pts = (room.rects || []).flatMap(([a, b, c, d]) => [0, 8].flatMap(z => [[a, b], [c, b], [c, d], [a, d]].map(([x, y]) => cam.at(x, y, z))));
       if (pts.length < 3) return;
       pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
@@ -772,10 +772,10 @@ async function houseView(page, devices, roomId, go) {
       ctx.closePath();
       return;
     }
-    if (pack) return;
+    if (pack && room.rects) return;
     for (const [a, b, c, d] of [...CONFIG.houseRects || [], ...CONFIG.commonRects, ...CONFIG.rooms.flatMap(r => r.rects || [])])
       ctx.rect((a * m.a + m.e - box.left) * k, (b * m.d + m.f - box.top) * k, (c - a) * m.a * k, (d - b) * m.d * k);
-  }, {keep: pack ? 0 : CONFIG.rainOverHouse ?? 0});
+  }, {keep: pack && room.rects ? 0 : CONFIG.rainOverHouse ?? 0});
   holder.append(el('span', {className: 'outsidenow', textContent: outsideText()}));
   draw();
   requestAnimationFrame(draw);                         // once more now that the tiles have taken their space
