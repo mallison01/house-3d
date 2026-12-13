@@ -33,7 +33,7 @@ function arrangeList(items, cfg, save, remove) {
 const WIDGETS = {
   weather: ['Weather Now', () => rsSection('Outside', el('p', {textContent: outsideText()}))],
   thermostats: ['Thermostats', () => rsSection('Climate', ...CONFIG.climates.map(([name, id]) => rsLine(name, climateLine(id), e => card(e.clientX, e.clientY, name, (b, r) => climateControls(b, id, r)), false, tileIconFor('climate'))))],
-  appliances: ['Appliances', () => rsSection('Appliances', ...CONFIG.appliances.map(a => { const s = applianceState(a); return rsLine(a.name, `${s.text} · door ${s.open ? 'open' : 'shut'}`, null, s.kind === 'done' || s.kind === 'run', a.icon || tileIconFor('appliances')); }))],
+  appliances: ['Appliances', () => rsSection('Appliances', ...CONFIG.appliances.map(a => { const s = applianceState(a); return rsLine(a.name, `${s.text}${s.doorText}`, null, s.kind === 'done' || s.kind === 'run' || s.kind === 'bad', a.icon || tileIconFor('appliances')); }))],
   people: ['Where Everyone Is', () => rsSection('Where Everyone Is', ...watchedPeople().map(p => rsLine(p.name, whereText(p), null, isHome(p), tileIconFor('people'))))],
   calendar: ['Coming Up', () => {
     const now = new Date();

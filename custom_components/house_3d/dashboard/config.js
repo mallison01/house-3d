@@ -31,7 +31,7 @@ const DEFAULTS = {
 
     tileIcons: {climate: 'mdi:thermostat', lights: 'mdi:lightbulb', people: 'mdi:account', appliances: 'mdi:washing-machine', air: 'mdi:air-filter', alarm: 'mdi:shield-home'},     // the picture on each tile inside the cards (a device's own icon wins)
     securityKinds: ['door', 'lock'], ignoreNames: '',           // what Security watches: these device types, except any whose name matches the words
-    words: {on: 'On', off: 'Off', open: 'Open', secure: 'Secure', home: 'Home', running: 'Running', idle: 'Idle', allOff: 'All Off', allOn: 'All On', noneOn: 'No lights are on.', away: 'Away', noAir: 'Choose air sensors and filters in Setup.'}},
+    words: {on: 'On', off: 'Off', open: 'Open', secure: 'Secure', home: 'Home', running: 'Running', problem: 'Problem', idle: 'Idle', allOff: 'All Off', allOn: 'All On', noneOn: 'No lights are on.', away: 'Away', noAir: 'Choose air sensors and filters in Setup.'}},
   alerts: {
     historyMax: 200,
     shareAcks: true,                                   // in Home Assistant, acknowledging or snoozing on one screen does it on all screens

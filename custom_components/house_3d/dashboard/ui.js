@@ -282,10 +282,15 @@ function cameraView(d) {
 // ---------------- appliances ----------------
 function applianceState(a) {
   const s = S(a.status).state;
+  if (a.cooler) {                                        // a fridge or freezer: its status helper says Normal, Warning, Critical or Sensor Offline
+    const word = String(s).replace(/^[^A-Za-z]+/, '').trim(), ok = /^normal$/i.test(word), none = !word || /^(unknown|unavailable)$/i.test(word);
+    return {text: ok ? 'Normal' : none ? 'No Reading' : word, kind: ok || none ? 'idle' : 'bad', open: false, cooler: true, doorText: ''};       // no reading is not an alarm; Warning, Critical and Sensor Offline are
+  }
   const [text, kind] = {Running: ['Running', 'run'], Started: ['Running', 'run'], Complete: ['Done', 'done'], 'Please Unload Me!': ['Unload', 'done'],
     Error: ['Error', 'bad'], 'Ready & Waiting!': ['Ready', 'idle'], Idle: ['Idle', 'idle']}[s] || [pretty(s), 'idle'];
   const open = S(a.door).state === 'on';
   // a machine cannot run with its door open: the status is stale (the cycle ended), so it is shown as waiting to be unloaded
-  if (kind === 'run' && open) return {text: 'Door Open', kind: 'done', open};
-  return {text, kind, open};
+  const doorText = ` · door ${open ? 'open' : 'shut'}`;
+  if (kind === 'run' && open) return {text: 'Door Open', kind: 'done', open, doorText};
+  return {text, kind, open, doorText};
 }

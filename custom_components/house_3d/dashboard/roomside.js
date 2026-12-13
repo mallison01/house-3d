@@ -69,9 +69,10 @@ function roomSections(roomId, devices) {
   const calm = watched.filter(w => w.d.kind === 'motion' && !w.hot);
   const calmParts = cardParts(roomId, 'motion', calm.map(w => ({key: w.d.id, name: nameOf(w.d), node: rsLine(nameOf(w.d).replace(/ (Sensor|Door Sensor)$/, ''), w.text, e => deviceCard(w.d, e.clientX, e.clientY), false, tileIconFor('motion'))})), devices, deviceLine, () => true, calm.map(w => ({key: w.d.id, name: nameOf(w.d)})));
   if (calm.length || calmParts.extra.length) add('motion', 'Motion Sensors', rsSection('Motion Sensors', ...calmParts.all), calmParts.edit);
-  const applianceLine = a => { const s = applianceState(a); return {key: a.name, name: a.name, node: rsLine(a.name, `${s.text} · door ${s.open ? 'open' : 'shut'}`, null, s.kind === 'done' || s.kind === 'run', a.icon || tileIconFor('appliances'))}; };
-  if (whole || roomId === 'laundry') {
-    const parts = cardParts(roomId, 'appliances', (whole ? CONFIG.appliances : CONFIG.appliances.slice(1)).map(applianceLine), devices);
+  const applianceLine = a => { const s = applianceState(a); return {key: a.name, name: a.name, node: rsLine(a.name, `${s.text}${s.doorText}`, null, s.kind === 'done' || s.kind === 'run' || s.kind === 'bad', a.icon || tileIconFor('appliances'))}; };
+  const mine = whole ? CONFIG.appliances : [...(roomId === 'laundry' ? CONFIG.appliances.filter(a => !a.cooler).slice(1) : []), ...CONFIG.appliances.filter(a => a.cooler && a.room === roomId)];
+  if (mine.length) {
+    const parts = cardParts(roomId, 'appliances', mine.map(applianceLine), devices);
     add('appliances', 'Appliances', rsSection('Appliances', ...parts.all), parts.edit);
   }
   if (outsideRoom && smokerOn()) add('smoker', 'Smoker', rsLine('🍖 Smoker', smokerLine(), smokerCard, true));

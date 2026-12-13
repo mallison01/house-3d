@@ -321,7 +321,7 @@ async function tablet(devices) {
     hvac.replaceChildren(...heat.all);
     smoking.replaceChildren(el('span', {textContent: '🍖 Smoker'}), el('b', {textContent: smokerLine()}));
     smoking.hidden = !smokerOn();
-    const row3 = a => { const s = applianceState(a); return {key: a.name, name: a.name, node: el('div', {className: s.kind, title: `Door ${s.open ? 'open' : 'closed'}`}, el('span', {textContent: a.name}), el('b', {textContent: s.text}), el('em', {textContent: s.open ? 'door open' : 'door shut'}))}; };
+    const row3 = a => { const s = applianceState(a); return {key: a.name, name: a.name, node: el('div', {className: s.kind, title: s.cooler ? a.name : `Door ${s.open ? 'open' : 'closed'}`}, el('span', {textContent: a.name}), el('b', {textContent: s.text}), el('em', {textContent: s.cooler ? '' : s.open ? 'door open' : 'door shut'}))}; };
     const wash = cardParts('common', 'chores', CONFIG.appliances.map(row3), devices,
       d => el('div', {className: 'idle'}, el('span', {textContent: nameOf(d)}), el('b', {textContent: deviceState(d)}), el('em', {textContent: ''})));
     commonMeta.chores = wash.edit;

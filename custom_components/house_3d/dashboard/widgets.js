@@ -25,6 +25,7 @@ function summaryBar(devices) {
   const appliances = () => CONFIG.appliances.filter(a => !left('appliances').includes(a.name));
   const people = () => watchedPeople().filter(p => !left('people').includes(p.name));
   const running = () => appliances().filter(a => applianceState(a).kind === 'run');
+  const problems = () => appliances().filter(a => applianceState(a).kind === 'bad');
   const home = () => people().filter(isHome);
   const TI = k => S_().tileIcons?.[k] || '';
   // one tile style for every card: picture, name, state; hot = highlighted
@@ -43,8 +44,8 @@ function summaryBar(devices) {
       }},
     {id: 'people', icon: '👥', label: 'People', value: () => `${home().length} ${W('home')}`, badge: () => 0,
       fill: body => tiles_(body, people().map(p => tile(TI('people'), p.name, isHome(p) ? W('home') : pretty(p.state || W('away')), null, isHome(p))))},
-    {id: 'appliances', icon: '🧺', label: 'Appliances', value: () => running().length ? `${running().length} ${W('running')}` : W('idle'), badge: () => running().length, hot: () => running().length > 0,
-      fill: body => tiles_(body, appliances().map(a => { const s = applianceState(a); return tile(a.icon || TI('appliances'), a.name, `${s.text} · door ${s.open ? 'open' : 'shut'}`, null, s.kind === 'done' || s.kind === 'run'); }))},
+    {id: 'appliances', icon: '🧺', label: 'Appliances', value: () => problems().length ? `${problems().length} ${W('problem')}` : running().length ? `${running().length} ${W('running')}` : W('idle'), badge: () => running().length + problems().length, hot: () => running().length + problems().length > 0,
+      fill: body => tiles_(body, appliances().map(a => { const s = applianceState(a); return tile(a.icon || TI('appliances'), a.name, `${s.text}${s.doorText}`, null, s.kind === 'done' || s.kind === 'run' || s.kind === 'bad'); }))},
     {id: 'security', icon: '🛡️', label: 'Security', value: () => alarmAlert() ? alarmWord() : openOnes().length ? `${openOnes().length} ${W('open')}` : alarmUp() ? alarmWord() : W('secure'), badge: () => openOnes().length, warn: () => openOnes().length > 0 || alarmAlert(),
       fill: (body, redraw) => {
         if (alarmId()) {
