@@ -775,7 +775,7 @@ async function houseView(page, devices, roomId, go) {
     if (pack) return;
     for (const [a, b, c, d] of [...CONFIG.commonRects, ...CONFIG.rooms.flatMap(r => r.rects || [])])
       ctx.rect((a * m.a + m.e - box.left) * k, (b * m.d + m.f - box.top) * k, (c - a) * m.a * k, (d - b) * m.d * k);
-  }, {keep: pack ? 0 : CONFIG.rainOverHouse ?? 0.3});
+  }, {keep: pack ? 0 : CONFIG.rainOverHouse ?? 0});
   holder.append(el('span', {className: 'outsidenow', textContent: outsideText()}));
   draw();
   requestAnimationFrame(draw);                         // once more now that the tiles have taken their space

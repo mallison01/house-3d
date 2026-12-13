@@ -11,7 +11,7 @@ const DEFAULTS = {
   roomTabTemps: true,                                  // show each area's temperature on its tab at the top
   redrawMs: 600,                                       // the screens redraw at most this often when Home Assistant reports changes (milliseconds)
   mediaRemoteStyle: 'compact',                         // 'compact' (short remote) or 'virtual' (the whole remote: number pad, channels, typing, what is playing)
-  rainOverHouse: 0.3,                                  // how much rain and snow shows over the rooms of the whole-house plan (0 = only in the yard, 1 = everywhere)
+  rainOverHouse: 0,                                    // how much rain and snow shows over the rooms of the whole-house plan (0 = only in the yard, 1 = everywhere)
   glowStrength: 1,                                     // times the glow of every light on the pictures (an offset on top of its real brightness)
   glowMin: 0.35,                                       // the glow of a light at its lowest brightness, as a share of full (0 = glow follows the real level exactly)
   motionHoldSec: 20,                                   // a motion, door or leak button stays on the map this long after the sensor last fired
