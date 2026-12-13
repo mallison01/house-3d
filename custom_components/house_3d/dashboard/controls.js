@@ -103,7 +103,7 @@ const mediaFor = d => CONFIG.media.find(m => d.entities.some(e => m.players.incl
 
 function volume(id) {
   const features = S(id).supported_features;
-  if (features != null && !(features & 4)) {                  // a player that cannot be set to a level (the Shield, for one): step buttons only, like its own remote
+  if (features != null && !(features & 4)) {                  // a player that cannot be set to a level (many Android TV players): step buttons only, like its own remote
     const press = svc => () => haCall('media_player', svc, {}, {entity_id: id});
     return el('div', {className: 'volume'}, button('🔉', press('volume_down')), button('🔊', press('volume_up')), button('🔇', () => haCall('media_player', 'volume_mute', {is_volume_muted: !S(id).is_volume_muted}, {entity_id: id})),
       el('span', {textContent: 'This device only steps the volume'}));
