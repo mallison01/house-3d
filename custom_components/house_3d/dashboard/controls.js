@@ -104,9 +104,12 @@ const mediaFor = d => CONFIG.media.find(m => d.entities.some(e => m.players.incl
 function volume(id) {
   const features = S(id).supported_features;
   if (features != null && !(features & 4)) {                  // a player that cannot be set to a level (many Android TV players): step buttons only, like its own remote
-    const press = svc => () => haCall('media_player', svc, {}, {entity_id: id});
-    return el('div', {className: 'volume'}, button('🔉', press('volume_down')), button('🔊', press('volume_up')), button('🔇', () => haCall('media_player', 'volume_mute', {is_volume_muted: !S(id).is_volume_muted}, {entity_id: id})),
-      el('span', {textContent: 'This device only steps the volume'}));
+    const note = el('span', {textContent: 'Volume goes through the device (HDMI-CEC), a step at a time. Hold a button to keep going.'});
+    const send = (svc, data = {}) => Promise.resolve().then(() => haCall('media_player', svc, data, {entity_id: id})).then(() => { note.textContent = 'Sent.'; }).catch(e => { note.textContent = 'Not accepted: ' + (e?.message || e); });
+    const holdable = (label, svc) => { const b = button(label, () => {}, false, 'volstep'); let t = null, n = 0; const stop = () => { clearTimeout(t); t = null; };
+      const go = () => { send(svc); t = setTimeout(go, n++ ? 160 : 450); };
+      b.onpointerdown = e => { e.preventDefault(); n = 0; go(); }; ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, stop)); b.onclick = null; return b; };
+    return el('div', {className: 'volume'}, holdable('🔉', 'volume_down'), holdable('🔊', 'volume_up'), button('🔇', () => send('volume_mute', {is_volume_muted: !S(id).is_volume_muted})), note);
   }
   const level = () => round((S(id).volume_level ?? 0.3) * 100);
   const out = el('span', {textContent: level() + '%'});
@@ -138,8 +141,18 @@ function remoteKey(id, sent) {
   }, false, cls);
 }
 // What is playing, the way Home Assistant's own media dialog shows it: the picture, the title, who or what it is from, and a bar that moves
+// What is really playing: the player itself, else a player of the same device that knows (the Emby or Plex player beside an Android TV box), the way Home Assistant's media card shows it
+function playingSource(id) {
+  const s = S(id);
+  if (s.media_title || !isOn(id)) return id;
+  const m = (CONFIG.media || []).find(x => [x.players, x.zones].flat().includes(id)), tokens = [m?.short, m?.name].filter(Boolean).flatMap(t => t.toLowerCase().split(/\s+/)).filter(t => t.length > 3 && !['room', 'living', 'garage', 'master', 'bedroom'].includes(t));
+  const found = Object.keys(snap.states).find(k => k.startsWith('media_player.') && k !== id && ['playing', 'paused'].includes(S(k).state) && S(k).media_title && tokens.some(t => k.includes(t)));
+  return found || id;
+}
+const APP_NAMES = {'com.mb.android': 'Emby', 'com.plexapp.android': 'Plex', 'com.google.android.youtube.tv': 'YouTube', 'com.netflix.ninja': 'Netflix', 'com.amazon.amazonvideo.livingroom': 'Prime Video', 'com.disney.disneyplus': 'Disney+', 'com.hulu.livingroomplus': 'Hulu', 'com.spotify.tv.android': 'Spotify'};
+const appName = s => APP_NAMES[s.app_id] || APP_NAMES[s.app_name] || s.app_name || '';
 function nowPlaying(id) {
-  const s = S(id), on = isOn(id), title = s.media_title || s.app_name || '', sub = [s.media_series_title || s.media_artist, s.media_season ? 'Season ' + s.media_season : '', s.media_album_name, s.app_name && s.media_title ? s.app_name : ''].filter(Boolean).join(' · ');
+  const base = S(id), src = playingSource(id), s = src === id ? base : {...base, ...S(src)}, on = isOn(id), title = s.media_title || appName(base) || '', sub = [s.media_series_title || s.media_artist, s.media_season ? 'Season ' + s.media_season : '', s.media_album_name, appName(base) && s.media_title ? appName(base) : ''].filter(Boolean).join(' · ');
   const art = s.entity_picture ? el('img', {className: 'npart', src: s.entity_picture, alt: ''}) : el('div', {className: 'npart none', textContent: '🎬'});
   const clock = v => { v = Math.max(0, Math.round(v || 0)); const h = Math.floor(v / 3600), m = Math.floor(v % 3600 / 60), x = v % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
   const bar = el('div', {className: 'npbar'}, el('i')), times = el('small', {className: 'nptimes'});

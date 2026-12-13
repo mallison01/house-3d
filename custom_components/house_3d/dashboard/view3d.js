@@ -198,13 +198,18 @@ function v3FloorLight(st, THREE, devices, night) {
   const cfg = CONFIG.view3d, k = cfg.feetPerPlanUnit, byRoom = {}, halos = [];
   for (const d of devices) {
     if (!d.points?.length || cfg.kinds[d.kind] === false || d.lightEntity === 'none') continue;
-    const ids = d.entities.filter(e => e.startsWith('light.') && snap.states[e]);
+    const ids = d.entities.filter(e => e.startsWith('light.') && !e.includes('_segment_') && snap.states[e]);       // a WLED segment stays "on" while its strip is switched off at the main light, so it never counts
     if (!ids.length || !ids.some(e => S(e).state === 'on')) continue;
     const level = (ids.map(e => S(e).brightness).find(v => v != null) ?? 255) / 255, lo = CONFIG.glowMin ?? 0.35, bright = (CONFIG.glowStrength ?? 1) * (lo + (1 - lo) * level), colorful = ids.find(canColor);
     const color = new THREE.Color(colorful && S(colorful).picked ? S(colorful).picked : '#ffe2b0');
     for (const [x, y] of d.points) (byRoom[roomKeyOf(d)] ||= []).push({x: x * k, z: y * k, s: bright, color});
     // a light below the ceiling (a cabinet strip, a lamp) also glows where it is, since the floor is too far to show it
-    if ((d.z ?? 8) <= (cfg.haloMaxHeight ?? 6)) d.points.forEach(([x, y], i) => halos.push({key: d.id + i, x: x * k, y: d.z ?? 4, z: y * k, s: bright, color}));
+    const outdoors = roomKeyOf(d) === 'outside';
+    if (outdoors) d.points.forEach(([x, y], i) => {                  // an outside light (eaves, porch, sconce) glows where it is and lights the ground under it, at any height
+      halos.push({key: d.id + i, x: x * k, y: d.z ?? 8, z: y * k, s: bright, color, size: cfg.outsideHaloSize ?? 6});
+      halos.push({key: d.id + i + 'g', x: x * k, y: 0.15, z: y * k, s: bright * (cfg.outsideGroundStrength ?? 0.6), color, size: (cfg.outsideHaloSize ?? 6) * 1.8});
+    });
+    else if ((d.z ?? 8) <= (cfg.haloMaxHeight ?? 6)) d.points.forEach(([x, y], i) => halos.push({key: d.id + i, x: x * k, y: d.z ?? 4, z: y * k, s: bright, color}));
   }
   st.halos ||= new Map();
   const size = cfg.haloSize ?? 5, seen = new Set();
@@ -219,7 +224,7 @@ function v3FloorLight(st, THREE, devices, night) {
       sprite = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending}));       // hidden by walls, so a light never glows through one
       sprite.renderOrder = 3; st.scene.add(sprite); st.halos.set(h.key, sprite);
     }
-    sprite.position.set(h.x, h.y, h.z); sprite.scale.set(size, size, 1);
+    sprite.position.set(h.x, h.y, h.z); sprite.scale.set(h.size ?? size, h.size ?? size, 1);
     sprite.material.color.copy(h.color); sprite.material.opacity = Math.min(1, (cfg.haloStrength ?? 0.8) * h.s * (0.35 + 0.65 * night)); sprite.visible = true;
   }
   for (const [key, sprite] of st.halos) if (!seen.has(key)) sprite.visible = false;
@@ -310,7 +315,8 @@ function v3Items(st, THREE, devices, wrap) {
   for (const d of devices) {
     if (!d.points?.length || d.line || grp.has(d.id) || cfg.kinds[d.kind] === false) continue;
     const shown = onMap(d) && (d.kind !== 'climate' || d.entities.some(e => e.startsWith('climate.')));
-    if (!shown) continue;                                   // the plan's own rule: a shade or door button only shows when it is set to show
+    const extra = !shown && (d.kind === 'light' || d.kind === 'fan');      // a light with no button of its own: built too, but only on screen while Show Hidden Fixtures is on, so it can be placed
+    if (!shown && !extra) continue;                         // the plan's own rule: a shade or door button only shows when it is set to show
     const key = roomKeyOf(d) || 'outside', fanBlades = (d.kind === 'fan' && fanEntityOf(d)) || filterFan(d);
     d.points.forEach(([x, y], index) => {
       const lit = members(d).find(p => p.kind === 'light' || fanLight(p)), ghost = (d.hideIcon || v3CamType(d)) && !alerting(d);       // a camera drawn as a model keeps an invisible button over it
@@ -326,11 +332,12 @@ function v3Items(st, THREE, devices, wrap) {
           dot.classList.toggle('on', on); dot.classList.toggle('alert', !!alerting(d)); dot.classList.toggle('ghost', !!ghost);
         });
       }
-      parityNote('v3', parityDevice(d, index, devices, bare(d) && fanBlades));
-      add(dot, key, at, {id: `D:${d.id}:${index}`, edit: m => editDevice(d, m.clientX, m.clientY, devices, devices, st.rebuild), save: (p, z) => {
+      if (!extra) parityNote('v3', parityDevice(d, index, devices, bare(d) && fanBlades));
+      const made = add(dot, key, at, {id: `D:${d.id}:${index}`, edit: m => editDevice(d, m.clientX, m.clientY, devices, devices, st.rebuild), save: (p, z) => {
         d.points[index] = p; if (z != null) d.z = z;
         queue(async () => { await savePoint(d.id, index, p); if (z != null) await savePatch([d.id], {z}); });
       }});
+      if (extra) { made.hiddenFixture = true; dot.classList.add('hiddenfix'); }
     });
   }
   // light buttons: the lights the plan's buttons control, with its own card and tap
@@ -372,12 +379,14 @@ function v3Items(st, THREE, devices, wrap) {
   st.place = () => {
     const w = st.canvas.clientWidth, h = st.canvas.clientHeight, v = new THREE.Vector3(), view = st.view ?? '', solid = cfg.hideBehind !== false && occ.update();
     for (const it of st.items) {
-      const here = !cfg.onlyRoom || view === '' || it.key === view;
+      let here = !cfg.onlyRoom || view === '' || it.key === view;
+      if (it.drag?.id?.startsWith('L:outside:') && view !== 'outside') here = false;      // the outside lights button belongs to the Outside view only
+      if (it.hiddenFixture && !st.showHidden) here = false;
       v.copy(it.at).project(st.camera);
       let show = here && v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05;
       let behind = false;
       if (show && solid) behind = occ.hidden(v.x, v.y, -eye.copy(it.at).applyMatrix4(st.camera.matrixWorldInverse).z);
-      if (behind) show = !!(st.showHidden && editing);              // while editing, Show Hidden Fixtures keeps the buttons behind walls on screen (dashed) so they can be placed
+      if (behind) show = !!st.showHidden;              // while editing, Show Hidden Fixtures keeps the buttons behind walls on screen (dashed) so they can be placed
       it.node.classList.toggle('behind', behind && show);
       it.node.style.display = show ? '' : 'none';
       if (show) { it.node.style.left = (v.x + 1) / 2 * w + 'px'; it.node.style.top = (1 - v.y) / 2 * h + 'px'; }
@@ -410,6 +419,8 @@ function view3dEditor(redraw) {
     num('Glow Halo Maximum Height (feet)', 'haloMaxHeight', 0, 20, 'Lights mounted this low or lower (cabinet strips, lamps) glow where they hang as well as on the floor. Ceiling lights only light the floor.', 6),
     num('Glow Halo Strength', 'haloStrength', 0, 3, 'How bright the glow around a low light is.'),
     num('Glow Halo Size (feet)', 'haloSize', 0.5, 20, 'How wide the glow around a low light is.', 3),
+    num('Outside Light Glow Size (feet)', 'outsideHaloSize', 1, 30, 'How wide the glow around an outside light (eaves, porch, sconce) is. The glow on the ground is larger.', 3),
+    num('Outside Ground Glow', 'outsideGroundStrength', 0, 2, 'How bright the glow on the ground under an outside light is, compared with the light itself.', 3),
     num('Brightest Floor Glow', 'floorGlowMax', 0.1, 3, 'Where several lights overlap (the kitchen cans) their glow adds up; it eases off toward this ceiling instead of blowing out to white. Raise Light Strength to brighten a dim room like the dining room.'),
     num('Light Strength', 'lightStrength', 0, 5, 'How strongly lit lights brighten the floor.'),
     field('Hide Buttons Behind Walls', choice([[false, 'Off'], [true, 'On']], cfg().hideBehind !== false, v => set('hideBehind', v)), 'A button behind a wall, a floor or a piece of furniture is hidden, in every view, with the roof on or off. Buttons show wherever they can really be seen, for example through a doorway.'),

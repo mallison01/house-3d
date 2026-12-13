@@ -1,5 +1,6 @@
 // The summary widgets above the bottom bar: Climate, Lights, People, Appliances, Security. Each shows one number or word at a glance and opens a small card.
 // summaryBar(devices) -> {node, update}; update() is called whenever the snapshot changes.
+let securityTrim = false;                                  // Security card: tapping a door removes it from the list while this is on
 function summaryBar(devices) {
   const S_ = () => CONFIG.summary, left = id => S_().leaveOut?.[id] || [], more = id => S_().bringIn?.[id] || [];
   const adjust = (id, list) => [...list.filter(d => !left(id).includes(d.id)), ...devices.filter(d => more(id).includes(d.id) && !list.includes(d))];      // the devices Setup leaves out are dropped, the ones it brings in are added
@@ -20,6 +21,7 @@ function summaryBar(devices) {
     if (s.code_format && (!arming || s.code_arm_required !== false)) { code = await pinPad(AL('code'), async () => null); if (!code) return; }
     put(id, {state, ...(code ? {code} : {})});
   };
+  const keepSummary = patch => setConfig('summary', {...CONFIG.summary, ...patch});
   const watched = () => adjust('security', devices.filter(d => !isApplianceDoor(d) && ((S_().securityKinds || []).includes(d.kind) || d.entities.includes(CONFIG.garageDoor)) && !(S_().ignoreNames && new RegExp(S_().ignoreNames, 'i').test(d.name))));
   const openOnes = () => watched().filter(d => { const id = d.entities.find(e => /^(binary_sensor|lock|cover)\./.test(e)); const s = id && S(id).state; return s === 'on' || s === 'unlocked' || s === 'open'; });
   const appliances = () => CONFIG.appliances.filter(a => !left('appliances').includes(a.name));
@@ -56,14 +58,20 @@ function summaryBar(devices) {
         }
         const all = watched().sort((a, b) => openOnes().includes(b) - openOnes().includes(a) || nameOf(a).localeCompare(nameOf(b)));
         if (!all.length) body.append(el('small', {textContent: 'No doors or locks are set up.'}));
-        const grid = el('div', {className: 'sectiles'});
+        const grid = el('div', {className: 'sectiles'}), trim = viewer().admin && securityTrim;
+        const leave = d => keepSummary({leaveOut: {...S_().leaveOut, security: [...left('security'), d.id]}});           // the same list Setup > Summary > Left Out of the Count shows
         for (const d of all) {
           const id = d.entities.find(e => /^(binary_sensor|lock|cover)\./.test(e)), open = openOnes().includes(d);
-          grid.append(el('button', {className: 'sectile' + (open ? ' open' : ''), onclick: e => deviceCard(d, e.clientX, e.clientY)},
+          grid.append(el('button', {className: 'sectile' + (open ? ' open' : '') + (trim ? ' trimming' : ''), onclick: e => trim ? (leave(d), redraw()) : deviceCard(d, e.clientX, e.clientY)},
             iconEl(d.icon || (d.kind === 'lock' ? '🔒' : d.entities.includes(CONFIG.garageDoor) ? '🚗' : '🚪'), undefined, d.icon ? open : undefined),
-            el('span', {textContent: nameOf(d).replace(/ (Door )?Sensor$/i, '')}), el('b', {textContent: id ? reading(id) : ''})));
+            el('span', {textContent: nameOf(d).replace(/ (Door )?Sensor$/i, '')}), el('b', {textContent: trim ? 'Tap to Remove  ✕' : id ? reading(id) : ''})));
         }
         body.append(grid);
+        if (viewer().admin) {
+          body.append(row(button(trim ? 'Done Removing' : 'Remove Doors From This List', () => { securityTrim = !securityTrim; redraw(); }, trim)));
+          if (left('security').length) body.append(el('div', {className: 'sitem'}, el('small', {textContent: 'Removed: '}),
+            ...left('security').map(x => button(`${nameOf(devices.find(d => d.id === x) || {name: x, kind: ''})}  ✕`, () => { keepSummary({leaveOut: {...S_().leaveOut, security: left('security').filter(y => y !== x)}}); redraw(); }))));
+        }
       }},
   ];
   const airSensors = () => (S_().air?.sensors || []).filter(id => snap.states[id]), airFilters = () => (S_().air?.filters || []).filter(id => snap.states[id]);
