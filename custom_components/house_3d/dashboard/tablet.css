@@ -990,7 +990,7 @@ body.tablet:not(.phone):not(.sidehidden)[data-view=rooms] .v3edit { right: 366px
 .sentnote { display: block; color: #9aa3b5; min-height: 1.2em; }
 .vwrap { display: flex; flex-direction: column; }
 /* the 3D page's two rows of buttons sit above the side column, which starts below them */
-body.tablet:not(.phone)[data-page=view3d] #side { top: 104px; }
+body.tablet:not(.phone)[data-page=view3d] #side { top: 12px; }
 
 /* side column: clock, people and the sections stay put; only the Devices list scrolls, and a column that is still too long scrolls with a slim bar */
 body.tablet:not(.phone) #side { overflow: hidden; bottom: 140px; }
@@ -1045,5 +1045,29 @@ body.tablet:not(.phone):not(.sidehidden)[data-view=common] #ctabs { margin-right
 .v3pins .behind { opacity: .6; outline: 2px dashed #ffb020; outline-offset: 2px; }
 
 /* weather page: the camera and the radar share whatever height is left, so neither column scrolls at normal window sizes */
-.weatherpage .wcol > .camcard { flex: 1 1 0 !important; aspect-ratio: auto; width: 100%; min-height: 140px; }
-.weatherpage .wcol > .radar { flex: 1 1 0; min-height: 200px; height: auto; }
+/* the camera keeps its 16:9 shape but never takes more than a third of the height; the radar is a fixed share and the week ahead keeps what it needs */
+.weatherpage .wcol > .camcard { flex: none !important; aspect-ratio: 16 / 9; width: min(100%, calc(32vh * 16 / 9)); margin: 0 auto; }
+.weatherpage .wcol > .radar { flex: 0 1 46vh; min-height: 200px; max-height: 46vh; height: auto; }
+
+/* the show/hide tab is part of the side column: it sits on the column's left edge (so the column can start at the very top on the 3D page) */
+body.tablet:not(.phone) #sidetoggle { top: 78px; right: 356px; width: 26px; height: 58px; border-radius: 14px 0 0 14px; border-right: 0; box-shadow: -4px 4px 14px #0006; transition: right .28s ease; }
+body.tablet:not(.phone).sidehidden #sidetoggle { right: 0; }
+body.tablet:not(.phone)[data-page=view3d] #sidetoggle { top: 24px; }
+body.tablet:not(.phone) .rooms { padding-right: 10px; }
+body.tablet:not(.phone) .v3d .v3bar { right: 392px; }
+body.tablet:not(.phone).sidehidden .v3d .v3bar { right: 40px; }
+/* no visible scroll bars in the side column; it still scrolls by touch and wheel */
+body.tablet:not(.phone) #sidebody, body.tablet:not(.phone) #sidebody > .devsec .tiles { scrollbar-width: none; }
+#sidebody::-webkit-scrollbar, .devsec .tiles::-webkit-scrollbar { display: none; width: 0; }
+
+/* the map: a person's picture sits exactly on their position, like Home Assistant's own map */
+.map .person { border-color: #fff; }
+.mapdetail { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; }
+.maphead { display: flex; align-items: center; gap: 8px; padding-bottom: 6px; }
+.maphead > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.maphead small, .mapact small { color: #aab3c5; font-size: 12px; }
+.mapback { width: 36px; min-width: 36px; padding: 4px; font-size: 20px; }
+.mapact { display: flex; align-items: center; gap: 10px; padding: 6px 4px; }
+.mapact > span:last-child { display: flex; flex-direction: column; }
+.mapact .line { width: 40px; height: 22px; border-left: 2px solid #4a5468; margin-left: 19px; flex: none; }
+.mapdetail h5 { margin: 4px 0; font-size: 13px; opacity: .8; }

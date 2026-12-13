@@ -50,7 +50,8 @@ function sheet(title, ...children) {
 }
 
 // ---------------- the small control card that opens where you tap ----------------
-const closePop = () => { pop?.box.remove(); pop = null; };
+let cardTail = null;                                   // extra controls the open card ends with (the 3D page puts the position controls of the button being edited here)
+const closePop = () => { pop?.box.remove(); pop = null; cardTail = null; };
 // drag a card or panel by its title; `saved` remembers where it was left so the next one opens there too
 function dragByHandle(handle, box, saved) {
   handle.style.cursor = 'grab'; handle.style.touchAction = 'none';
@@ -68,12 +69,12 @@ function dragByHandle(handle, box, saved) {
 }
 const popAt = {};
 function card(x, y, title, fill, centered = false) {
-  closePop();
+  const tail = cardTail; closePop(); cardTail = tail;
   const body = el('div', {className: 'popbody'});
   const head = el('div', {className: 'pophead'}, el('b', {textContent: title}), button('✕', closePop, false, 'closex')), box = el('div', {className: 'pop'}, head, body);
   document.body.append(box);
   dragByHandle(head, box, popAt);
-  const redraw = () => { body.replaceChildren(); fill(body, redraw); place(); };
+  const redraw = () => { body.replaceChildren(); fill(body, redraw); const more = cardTail?.(); if (more) body.append(more); place(); };
   const place = () => {
     if (popAt.left != null) { box.style.left = Math.max(8, Math.min(popAt.left, innerWidth - box.offsetWidth - 8)) + 'px'; box.style.top = Math.max(8, Math.min(popAt.top, innerHeight - box.offsetHeight - 8)) + 'px'; return; }       // dragged before: open where it was left
     if (centered) { box.style.left = Math.max(8, (innerWidth - box.offsetWidth) / 2) + 'px'; box.style.top = Math.max(8, (innerHeight - box.offsetHeight) / 2) + 'px'; return; }
@@ -280,6 +281,8 @@ function cameraView(d) {
 }
 
 // ---------------- appliances ----------------
+// the door sensor of a dishwasher, washer or dryer is part of that appliance (its line says door open or shut), so Security and Open or Active leave it out
+const isApplianceDoor = d => CONFIG.appliances.some(a => a.door && d.entities.includes(a.door));
 function applianceState(a) {
   const s = S(a.status).state;
   if (a.cooler) {                                        // a fridge or freezer: its status helper says Normal, Warning, Critical or Sensor Offline

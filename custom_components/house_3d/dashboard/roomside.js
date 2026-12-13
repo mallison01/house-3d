@@ -52,7 +52,7 @@ function roomSections(roomId, devices) {
   }
   if (CONFIG.roomTv[roomId]) add('tv', 'TV Remote', button('📺 TV Remote', e => mediaCard(e.clientX, e.clientY, CONFIG.roomTv[roomId]), false, 'big'));
 
-  const watched = here.filter(d => ['door', 'motion', 'leak'].includes(d.kind)).map(d => {
+  const watched = here.filter(d => ['door', 'motion', 'leak'].includes(d.kind) && !isApplianceDoor(d)).map(d => {
     const id = d.entities.find(e => e.startsWith('binary_sensor.'));
     return id && {d, text: reading(id), hot: d.kind === 'motion' ? activeNow(d) : S(id).state === 'on'};
   }).filter(Boolean);

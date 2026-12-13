@@ -82,7 +82,8 @@ const APPS = [[/youtube/i, '▶️', '#e0312f'], [/netflix/i, '🎬', '#b20710']
   [/^tv$|antenna|live|channel/i, '📺', '#2f6f8f'], [/dvd|bd|blu/i, '💿', '#5a5f70'], [/phono|cd|tuner|fm|am|radio/i, '📻', '#8a5a2b'], [/strm|net|bluetooth|usb/i, '📡', '#2b6a8a']];
 const appLook = name => APPS.find(([test]) => test.test(name)) || [null, '▫️', '#3a4254'];
 const ART = {};
-let mediaPick = 'Living Room TV';
+let mediaPick = (() => { try { return localStorage.getItem('house3d.mediaPick') || 'Living Room TV'; } catch { return 'Living Room TV'; } })();      // the device last used stays picked, even after a restart
+const pickMedia = name => { mediaPick = name; try { localStorage.setItem('house3d.mediaPick', name); } catch {} };
 
 function screenArt(m) {
   const id = player(m), s = S(id), on = isOn(id);
@@ -98,7 +99,7 @@ function mediaPage(page) {
   let find = '';
   const draw = () => {
     const m = CONFIG.media.find(x => x.name === mediaPick) || CONFIG.media[0], id = player(m), s = S(id), on = isOn(id);
-    const strip = el('div', {className: 'devices'}, ...CONFIG.media.map(d => el('button', {className: d === m ? 'sel' : '', onclick: () => { mediaPick = d.name; find = ''; draw(); }},
+    const strip = el('div', {className: 'devices'}, ...CONFIG.media.map(d => el('button', {className: d === m ? 'sel' : '', onclick: () => { pickMedia(d.name); find = ''; draw(); }},
       screenArt(d), el('b', {textContent: d.name}), el('small', {textContent: `${d.where} · ${isOn(player(d)) ? 'On' : S(player(d)).state === 'unavailable' ? 'Unavailable' : 'Off'}`}))));
     const sent = el('small', {textContent: s.state === 'unavailable' ? 'Not responding right now (probably off).' : ''});
     const key = remoteKey(id, sent);

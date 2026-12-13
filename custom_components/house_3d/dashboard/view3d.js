@@ -244,24 +244,34 @@ function v3Items(st, THREE, devices, wrap) {
   const panel = st.panel = (st.panel?.remove(), el('div', {className: 'v3edit', hidden: true}));
   wrap.append(panel);
   // the 3D position panel for the button being edited: height, nudge, snap
+  // height, nudge and snap for the button being edited; a device's own edit card carries them (st.positionControls), other buttons get the small panel
+  const positionBody = (first, again) => {
+    const id = first.drag.id, cur = () => st.items.find(i => i.drag?.id === id) || first;
+    const n = cfg.nudgeFt ?? 0.5, planOf = () => [Math.round(cur().at.x / k), Math.round(cur().at.z / k)];
+    const height = el('input', {type: 'number', step: '0.1', value: first.at.y.toFixed(1)});
+    const moveTo = (plan, z) => { const it = cur(); it.at.set(plan[0] * k, z, plan[1] * k); it.drag.save(plan, z); height.value = z.toFixed(1); st.place(); };
+    height.onchange = () => { const z = parseFloat(height.value); if (!isNaN(z)) moveTo(planOf(), Math.round(z * 10) / 10); };
+    const nudge = (dx, dy, dz) => () => { const p = planOf(); moveTo([p[0] + Math.round(dx / k), p[1] + Math.round(dy / k)], Math.round((cur().at.y + dz) * 10) / 10); };
+    return [field('Height (feet)', height),
+      el('div', {className: 'nudge'}, button('Higher', nudge(0, 0, n)), button('North', nudge(0, -n, 0)), button('Lower', nudge(0, 0, -n)), button('West', nudge(-n, 0, 0)), button('South', nudge(0, n, 0)), button('East', nudge(n, 0, 0))),
+      field('Snap to Surfaces', choice([[true, 'On'], [false, 'Off']], cfg.snap !== false, v => { setConfigIn('view3d', 'snap', v); again(); }))];
+  };
+  st.positionControls = () => {
+    const it = st.items.find(i => i.drag?.id === st.selId);
+    return editing && it ? el('div', {className: 'v3aim v3pos'}, el('h5', {textContent: 'Position in 3D'}), ...positionBody(it, () => {})) : null;
+  };
   const drawPanel = item => {
     if (!panel.isConnected) wrap.append(panel);
-    if (!pop?.box.contains(panel)) panel.classList.remove('docked');
-    panel.hidden = !editing || !item;
-    v3Gizmo(st, panel.hidden ? null : item);
+    const own = item && cardTail && pop?.box.isConnected;             // when the button's own edit card is open, it carries these controls: one menu, not two
+    panel.hidden = !editing || !item || !!own;
+    v3Gizmo(st, !editing || !item ? null : item);
+    if (!item) cardTail = null;
     if (panel.hidden) return;
-    const n = cfg.nudgeFt ?? 0.5, planOf = () => [Math.round(item.at.x / k), Math.round(item.at.z / k)];
-    const height = el('input', {type: 'number', step: '0.1', value: item.at.y.toFixed(1)});
-    const moveTo = (plan, z) => { item.at.set(plan[0] * k, z, plan[1] * k); item.drag.save(plan, z); height.value = z.toFixed(1); st.place(); };
-    height.onchange = () => { const z = parseFloat(height.value); if (!isNaN(z)) moveTo(planOf(), Math.round(z * 10) / 10); };
-    const nudge = (dx, dy, dz) => () => { const p = planOf(); moveTo([p[0] + Math.round(dx / k), p[1] + Math.round(dy / k)], Math.round((item.at.y + dz) * 10) / 10); };
     const title = el('b', {textContent: item.node.title || 'Button', title: 'Drag to move this panel'});
     dragByHandle(title, panel, v3PanelAt);
     if (v3PanelAt.left != null) { panel.style.left = v3PanelAt.left + 'px'; panel.style.top = v3PanelAt.top + 'px'; panel.style.right = 'auto'; }
-    panel.replaceChildren(title, field('Height (feet)', height),
-      el('div', {className: 'nudge'}, button('Higher', nudge(0, 0, n)), button('North', nudge(0, -n, 0)), button('Lower', nudge(0, 0, -n)), button('West', nudge(-n, 0, 0)), button('South', nudge(0, n, 0)), button('East', nudge(n, 0, 0))),
-      ...(String(item.drag.id).startsWith('D:') ? [] : [v3CamControls(item.drag, () => drawPanel(item))]).filter(Boolean),       // a device's own menu already has the camera controls
-      field('Snap to Surfaces', choice([[true, 'On'], [false, 'Off']], cfg.snap !== false, v => { setConfigIn('view3d', 'snap', v); drawPanel(item); })),
+    panel.replaceChildren(title, ...positionBody(item, () => drawPanel(item)),
+      ...[v3CamControls(item.drag, () => drawPanel(item))].filter(Boolean),
       button('Done', () => { st.selId = ''; drawPanel(null); v3AimHandle(st); }));
   };
   const add = (node, key, at, drag) => {
@@ -283,7 +293,7 @@ function v3Items(st, THREE, devices, wrap) {
       const move = m => { if (Math.hypot(m.clientX - from[0], m.clientY - from[1]) > 6) { moved = true; const s = spot(m); if (s) { at.set(s.plan[0] * k, s.z ?? at.y, s.plan[1] * k); st.place(); } } };
       const up = m => {
         removeEventListener('pointermove', move);
-        if (!moved) { st.selId = drag.id; drawPanel(item); v3AimHandle(st); const opened = drag.edit(m); if (pop?.box && !panel.hidden) { pop.box.append(panel); panel.classList.add('docked'); } return opened; }       // one menu: the position controls ride inside the button's own card
+        if (!moved) { st.selId = drag.id; closePop(); cardTail = () => st.positionControls(); const opened = drag.edit(m); drawPanel(item); v3AimHandle(st); return opened; }
         const s = spot(m); if (s) drag.save(s.plan, s.z);
         st.selId = drag.id; st.rebuild();
       };

@@ -19,6 +19,7 @@ function mapPage(page) {
   const list = el('div', {className: 'panel people'});
   const known = watchedPeople().filter(p => p.lat != null);
   const home = (snap.zones || []).find(z => z.home);
+  const trailOf = new Map(), histOf = new Map();                        // the day's path and the state changes of the person or device that is picked
   let center = home || known[0] || {lat: 0, lon: 0}, zoom = 12, dark = true, trails = true, picked = null, tab = 'people';
 
   const draw = () => {
@@ -48,30 +49,33 @@ function mapPage(page) {
     }
     known.forEach((p, i) => {
       const color = TINTS[i % TINTS.length];
-      if (trails && p.trail?.length > 1) drawing += `<polyline class="trail" stroke="${color}" points="${p.trail.map(t => at({lat: t[0], lon: t[1]}).join(',')).join(' ')}"/>`;
+      if (trails && (trailOf.get(p.id) || p.trail)?.length > 1) drawing += `<polyline class="trail" stroke="${color}" points="${(trailOf.get(p.id) || p.trail).map(t => at({lat: t[0], lon: t[1]}).join(',')).join(' ')}"/>`;
       if (p.accuracy) { const [x, y] = at(p); drawing += `<circle fill="${color}" opacity=".15" cx="${x}" cy="${y}" r="${pixels(p.accuracy, p.lat)}"/>`; }
     });
     over.innerHTML = drawing;
-    const placed = [];
     const badges = (snap.zones || []).map(zone => {
       const [x, y] = at(zone), b = el('span', {className: 'zoneicon' + (zone.home ? ' home' : ''), title: zone.name}, iconEl(zone.icon || (zone.home ? 'mdi:home' : 'mdi:map-marker')));
       Object.assign(b.style, {left: x + 'px', top: y + 'px'});
       return b;
     });
-    // like Home Assistant: a person's picture sits on the map, and someone inside a zone is shown at that zone so it is clear they are there at any zoom
-    const where = p => { const z = (snap.zones || []).find(z => z.name === p.state || (z.home && p.state === 'home')); return z ? {lat: z.lat, lon: z.lon} : p; };
     const pin = (p, i, track) => {
-      let [x, y] = at(where(p));
-      while (placed.some(q => Math.hypot(q[0] - x, q[1] - y) < 34)) x += 36;       // side by side when together
-      placed.push([x, y]);
+      const [x, y] = at(p);                                  // exactly where the phone is, at every zoom (like Home Assistant); the zone circle and its icon are drawn separately
       const m = el('button', {className: (track ? 'person tracker' : 'person') + (picked === p ? ' on' : ''), title: `${p.name}: ${whereText(p)}`, onclick: () => fly(p)},
         p.picture ? el('img', {src: p.picture, alt: '', draggable: false}) : track ? iconEl(p.icon || 'mdi:cellphone') : el('b', {textContent: p.name.slice(0, 1)}));
-      Object.assign(m.style, {left: x + 'px', top: y + 'px', background: TINTS[i % TINTS.length]});
+      Object.assign(m.style, {left: x + 'px', top: y + 'px', zIndex: picked === p ? 3 : 2, ...(p.picture || track ? {} : {background: TINTS[i % TINTS.length]})});
       return m;
     };
-    marks.replaceChildren(...badges, ...known.map((p, i) => pin(p, i, false)), ...(tab === 'devices' ? (snap.trackers || []).map((p, i) => pin(p, i + 2, true)) : []));
+    marks.replaceChildren(...badges, ...known.map((p, i) => pin(p, i, false)).sort((a, b) => (a.style.zIndex || 0) - (b.style.zIndex || 0)), ...(tab === 'devices' ? (snap.trackers || []).map((p, i) => pin(p, i + 2, true)) : []));
   };
-  const fly = p => { picked = p; center = {lat: p.lat, lon: p.lon}; zoom = Math.max(zoom, 15); draw(); people(); };
+  const fly = p => {
+    picked = p; center = {lat: p.lat, lon: p.lon}; zoom = Math.max(zoom, 15); draw(); people();
+    if (!histOf.has(p.id) && typeof haWS === 'function') {            // the last day of the picked one: where it has been (the path) and when it came and went (the activity list)
+      histOf.set(p.id, []);
+      Promise.resolve().then(() => haWS({type: 'history/history_during_period', start_time: new Date(Date.now() - 24 * 36e5).toISOString(), entity_ids: [p.id], minimal_response: false, no_attributes: false, significant_changes_only: false}))
+        .then(r => { const rows = r[p.id] || []; histOf.set(p.id, rows); const pts = rows.filter(x => x.a?.latitude != null).map(x => [x.a.latitude, x.a.longitude]); if (pts.length > 1) trailOf.set(p.id, pts); if (picked === p) { draw(); people(); } })
+        .catch(() => histOf.delete(p.id));
+    }
+  };
   const flyZone = z => { picked = null; center = {lat: z.lat, lon: z.lon}; zoom = Math.max(zoom, 16); draw(); people(); };
   const fitAll = () => {
     picked = null;
@@ -115,7 +119,26 @@ function mapPage(page) {
   // the side list has three tabs like Home Assistant's: People, Devices and Zones
   const avatar = (p, i) => p.picture ? el('img', {className: 'mapavatar', src: p.picture, alt: ''}) : el('span', {className: 'mapavatar letter', textContent: p.name.slice(0, 1), style: `background:${TINTS[i % TINTS.length]}`});
   const entry = (p, i, detail, onclick) => { const b = el('button', {className: 'mapitem' + (picked === p ? ' on' : ''), onclick}, avatar(p, i), el('span', {}, el('b', {textContent: p.name}), el('small', {textContent: detail}))); b.style.borderLeft = `4px solid ${TINTS[i % TINTS.length]}`; return b; };
+  const ago = iso => since(iso) + ' ago';
+  const stateName = s => s === 'not_home' ? 'Away' : s === 'home' ? 'Home' : s;
+  const detail = (p, i) => {
+    const rows = histOf.get(p.id) || [], acts = [];
+    for (const r of rows) { const name = stateName(r.s); if (!acts.length || acts[acts.length - 1].name !== name) acts.push({name, at: new Date((r.lu ?? r.lc ?? 0) * 1000)}); }
+    acts.reverse();
+    const rowFor = a => {
+      const z = (snap.zones || []).find(z => z.name === a.name || (z.home && a.name === 'Home'));
+      return el('div', {className: 'mapact' + (z ? ' zone' : '')}, z ? el('span', {className: 'mapavatar zoneav'}, iconEl(z.icon || (z.home ? 'mdi:home' : 'mdi:map-marker'))) : el('i', {className: 'line'}),
+        el('span', {}, el('b', {textContent: a.name}), el('small', {textContent: `${timeText(a.at)} · ${ago(a.at.toISOString())}`})));
+    };
+    const shown = list.dataset.more === p.id ? acts : acts.slice(0, 6);
+    return el('div', {className: 'mapdetail'},
+      el('div', {className: 'maphead'}, button('‹', () => { picked = null; people(); draw(); }, false, 'mapback'), avatar(p, i),
+        el('span', {}, el('b', {textContent: p.name}), el('small', {textContent: [whereText(p), p.since && ago(p.since)].filter(Boolean).join(' · ')}))),
+      el('div', {className: 'maplist'}, el('h5', {textContent: 'Activity'}), ...(acts.length ? shown.map(rowFor) : [el('p', {textContent: histOf.has(p.id) ? 'Loading the day…' : 'No activity.'})]),
+        ...(acts.length > 6 && list.dataset.more !== p.id ? [button('Show More', () => { list.dataset.more = p.id; people(); })] : [])));
+  };
   const people = () => {
+    if (picked && (tab === 'people' || tab === 'devices')) { const pool = tab === 'people' ? known : snap.trackers || []; list.replaceChildren(detail(picked, Math.max(0, pool.indexOf(picked)) + (tab === 'devices' ? 2 : 0))); return; }
     const tabs = el('div', {className: 'maptabs'}, ...[['people', 'People'], ['devices', 'Devices'], ['zones', 'Zones']].map(([id, name]) => button(name, () => { tab = id; picked = null; people(); draw(); }, tab === id)));
     let items;
     if (tab === 'people') items = [...known.map((p, i) => {

@@ -20,7 +20,7 @@ function summaryBar(devices) {
     if (s.code_format && (!arming || s.code_arm_required !== false)) { code = await pinPad(AL('code'), async () => null); if (!code) return; }
     put(id, {state, ...(code ? {code} : {})});
   };
-  const watched = () => adjust('security', devices.filter(d => ((S_().securityKinds || []).includes(d.kind) || d.entities.includes(CONFIG.garageDoor)) && !(S_().ignoreNames && new RegExp(S_().ignoreNames, 'i').test(d.name))));
+  const watched = () => adjust('security', devices.filter(d => !isApplianceDoor(d) && ((S_().securityKinds || []).includes(d.kind) || d.entities.includes(CONFIG.garageDoor)) && !(S_().ignoreNames && new RegExp(S_().ignoreNames, 'i').test(d.name))));
   const openOnes = () => watched().filter(d => { const id = d.entities.find(e => /^(binary_sensor|lock|cover)\./.test(e)); const s = id && S(id).state; return s === 'on' || s === 'unlocked' || s === 'open'; });
   const appliances = () => CONFIG.appliances.filter(a => !left('appliances').includes(a.name));
   const people = () => watchedPeople().filter(p => !left('people').includes(p.name));

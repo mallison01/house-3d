@@ -665,7 +665,8 @@ async function houseView(page, devices, roomId, go) {
     // fans show only their turning blades unless icons are asked for (always while editing, so they can be moved)
     const bare = d => d.kind === 'fan' && (filterFan(d) || fanEntityOf(d)) && !editing && !(d.fanIcon === 'show' || (d.fanIcon == null && layout.fanIcons));
     for (const d of shown.filter(d => (d.kind === 'fan' && fanEntityOf(d)) || filterFan(d))) d.points.forEach(([x, y], index) => {
-      drawFan(layer, d, x, y, cam, bare(d) ? {open: e => deviceCard(d, e.clientX, e.clientY), toggle: quickToggle(d, devices, true)} : null);
+      const shift = d.planOffset || [0, 0];                // Shift on Simple Plan moves the blades too
+      drawFan(layer, d, x + shift[0], y + shift[1], cam, bare(d) ? {open: e => deviceCard(d, e.clientX, e.clientY), toggle: quickToggle(d, devices, true)} : null);
       if (bare(d)) parityNote('simple', parityDevice(d, index, devices, true));          // blades only: the blades are the button
     });
     for (const d of shown) d.points.forEach(([px, py], index) => {
