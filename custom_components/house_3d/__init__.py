@@ -21,7 +21,7 @@ from homeassistant.helpers.storage import Store
 
 from . import backup, pictures
 from .device_builder import build_devices
-from .const import (EVENT_ACK, MEDIA_DIR, MEDIA_MAX_BYTES, MEDIA_TYPES, STATIC_MEDIA, DOMAIN, EVENT_ALERT, FILE_NAMES, PANEL_URL, STATIC_APP, STATIC_PANEL, STORE_KEY, STORE_VERSION)
+from .const import (EVENT_ACK, MEDIA_DIR, MEDIA_MAX_BYTES, MEDIA_TYPES, STATIC_MEDIA, DOMAIN, EVENT_ALERT, FILE_NAMES, PANEL_URL, ADMIN_PANEL_URL, STATIC_APP, STATIC_PANEL, STORE_KEY, STORE_VERSION)
 
 HERE = Path(__file__).parent
 ALERT_SCHEMA = vol.Schema(
@@ -62,7 +62,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         sidebar_title="House 3D",
         sidebar_icon="mdi:home-floor-3",
         require_admin=False,
-        config={"app": STATIC_APP},
+        config={"app": STATIC_APP, "admin": False},
+    )
+    # Edit and Setup live only here: a second sidebar item that Home Assistant shows to administrators alone
+    await panel_custom.async_register_panel(
+        hass,
+        webcomponent_name="house-3d-panel",
+        frontend_url_path=ADMIN_PANEL_URL,
+        module_url=f"{STATIC_PANEL}?v={int(time.time())}",
+        sidebar_title="House 3D Admin",
+        sidebar_icon="mdi:cog-outline",
+        require_admin=True,
+        config={"app": STATIC_APP, "admin": True},
     )
 
     store: Store = Store(hass, STORE_VERSION, STORE_KEY)
@@ -96,6 +107,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     backup.async_shutdown(hass)
     frontend.async_remove_panel(hass, PANEL_URL)
+    frontend.async_remove_panel(hass, ADMIN_PANEL_URL)
     hass.services.async_remove(DOMAIN, "alert")
     hass.data.pop(DOMAIN, None)
     return True

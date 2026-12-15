@@ -1,8 +1,17 @@
 // Who is using the screen, and the PINs. Edit is for Home Assistant administrators only; the garage door asks
 // for a PIN. In this mockup the PINs are kept (scrambled) by serve.py on this PC.
+// Edit and Setup live only in the separate House 3D Admin page (an administrator-only sidebar item, address ?admin). The everyday House 3D page never shows them,
+// even to an administrator. Outside Home Assistant (this PC's mockup) the admin tools stay on unless the address says ?admin=0.
+const adminPage = () => {
+  const q = new URLSearchParams(location.search), f = q.get('admin'); let up = '';
+  try { up = window.parent.location.pathname + window.parent.location.search; } catch { }      // the address of the Home Assistant page around this one
+  if (f === '0' && !/house-3d-admin|[?&]admin(&|=1|$)/.test(up)) return false;
+  return f !== null || !window.parent?.__house3d || /house-3d-admin|[?&]admin(&|=1|$)/.test(up);
+};
 const viewer = () => {
   const users = snap.users || [], as = new URLSearchParams(location.search).get('as');
-  return users.find(u => u.name === as) || users.find(u => u.admin) || {name: 'Nobody', admin: false};
+  const u = users.find(u => u.name === as) || users.find(u => u.admin) || {name: 'Nobody', admin: false};
+  return {...u, admin: !!u.admin && adminPage()};
 };
 const people_ = async () => (await fetch('pins')).json();
 

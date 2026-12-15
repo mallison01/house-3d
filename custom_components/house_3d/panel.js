@@ -2,7 +2,7 @@
 // window.parent.__house3d. Add ?kiosk to the address (or turn it on in Setup) to hide the Home Assistant sidebar and header.
 class House3DPanel extends HTMLElement {
   constructor() { super(); this._hass = null; this._built = false; }
-  set panel(p) { this._app = p.config.app; this._build(); }
+  set panel(p) { this._app = p.config.app; this._admin = !!p.config.admin; this._build(); }
   set hass(h) {
     this._hass = h;
     window.__house3d = window.__house3d || {};
@@ -24,7 +24,7 @@ class House3DPanel extends HTMLElement {
     const frame = document.createElement('iframe');
     frame.style.cssText = 'border:0;position:absolute;inset:0;width:100%;height:100%;display:block;background:#0b0d11';
     frame.allow = 'fullscreen';
-    frame.src = `${this._app}/preview.html?${mode}${kiosk ? '&kiosk' : ''}${q.has('selftest') ? '&selftest' : ''}${v ? '&v=' + encodeURIComponent(v.trim()) : ''}`;
+    frame.src = `${this._app}/preview.html?${mode}${this._admin ? '&admin' : '&admin=0'}${kiosk ? '&kiosk' : ''}${q.has('selftest') ? '&selftest' : ''}${v ? '&v=' + encodeURIComponent(v.trim()) : ''}`;
     this._frame = frame;
     this.appendChild(frame);
     if (kiosk) hideChrome();

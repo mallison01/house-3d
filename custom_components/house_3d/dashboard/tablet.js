@@ -41,7 +41,7 @@ async function tablet(devices) {
   let current = 'common', redrawPlan = null;
   const sideBody = el('div', {id: 'sidebody'});
   let blocks = null, sections = [], panel = null;
-  const navItems = () => [...CONFIG.nav.map(([id, name, icon]) => ({id, name, icon: itemIcon('nav', id, icon)})), ...customItems('nav')];
+  const navItems = () => [...CONFIG.nav.filter(([id]) => id !== 'setup' || viewer().admin).map(([id, name, icon]) => ({id, name, icon: itemIcon('nav', id, icon)})), ...customItems('nav')];      // Setup is for the admin page only
   const homeView = () => arranged(navItems(), orderOf('nav')).find(n => !n.link)?.id || 'house';     // the first one is the home screen
   // the side column of whatever is on screen: clock and people stay on top, the rest is arranged in Edit
   const drawSide = () => {
@@ -82,6 +82,7 @@ async function tablet(devices) {
     return {id: 'tiles', name: 'Devices', node: commonSection};
   };
   const go = goPage = async id => {
+    if (id === 'setup' && !viewer().admin) id = homeView();           // Setup is only on the House 3D Admin page
     closePop();
     current = id;
     const room = CONFIG.rooms.some(r => r.id === id);

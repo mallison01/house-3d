@@ -4,6 +4,7 @@ DOMAIN = "house_3d"
 STORE_VERSION = 1
 STORE_KEY = DOMAIN
 PANEL_URL = "house-3d"
+ADMIN_PANEL_URL = "house-3d-admin"
 STATIC_APP = "/house_3d/app"          # the dashboard files (a copy of ../dashboard made by package.py)
 STATIC_PANEL = "/house_3d/panel.js"
 EVENT_ACK = "house_3d_ack"            # sent when someone acknowledges or snoozes an alert, so every screen follows
