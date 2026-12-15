@@ -3,7 +3,9 @@
 let securityTrim = false;                                  // Security card: tapping a door removes it from the list while this is on
 function summaryBar(devices) {
   const S_ = () => CONFIG.summary, left = id => S_().leaveOut?.[id] || [], more = id => S_().bringIn?.[id] || [];
-  const adjust = (id, list) => [...list.filter(d => !left(id).includes(d.id)), ...devices.filter(d => more(id).includes(d.id) && !list.includes(d))];      // the devices Setup leaves out are dropped, the ones it brings in are added
+  const entsOf = id => S_().bringInEntities?.[id] || [];
+  const synth = (id, e) => ({id: 'entity:' + e, name: S(e).friendly_name || pretty(e.split('.')[1]), kind: id === 'lights' ? 'light' : 'door', entities: [e], points: [], icon: ''});       // a single entity picked for a card, shown like a device
+  const adjust = (id, list) => [...list.filter(d => !left(id).includes(d.id)), ...devices.filter(d => more(id).includes(d.id) && !list.includes(d)), ...entsOf(id).filter(e => snap.states[e] && !left(id).includes('entity:' + e)).map(e => synth(id, e))];      // the devices Setup leaves out are dropped, the ones it brings in are added
   const lightsOf = () => adjust('lights', devices.filter(d => d.points.length && (isFixture(d) || fanLight(d))));
   const W = k => S_().words?.[k] ?? k;
   const lightsOn = () => lightsOf().filter(d => deviceLight(d).on());
@@ -22,12 +24,14 @@ function summaryBar(devices) {
     put(id, {state, ...(code ? {code} : {})});
   };
   // Add any device to a card (the same device picker as Setup > Summary), and take away the ones added; admins only
-  const cardAdd = (id, redraw, hint) => {
+  const cardAdd = (id, redraw, hint, domains = ['light', 'switch']) => {
     if (!viewer().admin) return null;
     const extra = more(id), nm = x => nameOf(devices.find(d => d.id === x) || {name: x, kind: ''});
     return el('div', {className: 'sitem'}, el('b', {textContent: 'Add to This Card'}),
       picker({items: deviceItems(devices.filter(d => !extra.includes(d.id))), placeholder: hint, onpick: v => { if (v) { keepSummary({bringIn: {...S_().bringIn, [id]: [...extra, v]}, leaveOut: {...S_().leaveOut, [id]: left(id).filter(x => x !== v)}}); redraw(); } }}),
-      ...extra.map(x => button(`${nm(x)}  ✕`, () => { keepSummary({bringIn: {...S_().bringIn, [id]: extra.filter(y => y !== x)}}); redraw(); })));
+      ...extra.map(x => button(`${nm(x)}  ✕`, () => { keepSummary({bringIn: {...S_().bringIn, [id]: extra.filter(y => y !== x)}}); redraw(); })),
+      picker({items: entityItems(domains), placeholder: 'Or add one entity…', onpick: v => { if (v) { keepSummary({bringInEntities: {...S_().bringInEntities, [id]: [...entsOf(id), v]}}); redraw(); } }}),
+      ...entsOf(id).map(e => button(`${S(e).friendly_name || e}  ✕`, () => { keepSummary({bringInEntities: {...S_().bringInEntities, [id]: entsOf(id).filter(y => y !== e)}}); redraw(); })));
   };
   const keepSummary = patch => setConfig('summary', {...CONFIG.summary, ...patch});
   const watched = () => adjust('security', devices.filter(d => !isApplianceDoor(d) && ((S_().securityKinds || []).includes(d.kind) || d.entities.includes(CONFIG.garageDoor)) && !(S_().ignoreNames && new RegExp(S_().ignoreNames, 'i').test(d.name))));
@@ -44,7 +48,12 @@ function summaryBar(devices) {
 
   const all = [
     {id: 'climate', icon: '🌡️', label: 'Climate', value: () => { const t = S(CONFIG.sensors.homeTemp).state; return isNaN(t) ? '—' : round(+t) + '°'; },
-      fill: body => tiles_(body, CONFIG.climates.map(([name, id]) => tile(TI('climate'), name, climateLine(id), e => card(e.clientX, e.clientY, name, (b, r) => climateControls(b, id, r)), S(id).state && S(id).state !== 'off')))},
+      fill: (body, redraw) => {
+        tiles_(body, CONFIG.climates.map(([name, id]) => tile(TI('climate'), name, climateLine(id), e => card(e.clientX, e.clientY, name, (b, r) => climateControls(b, id, r)), S(id).state && S(id).state !== 'off')));
+        if (viewer().admin) body.append(el('div', {className: 'sitem'}, el('b', {textContent: 'Add to This Card'}),
+          picker({items: entityItems(['climate']).filter(i => !CONFIG.climates.some(c => c[1] === i.value)), placeholder: 'Add a thermostat…', onpick: v => { if (v) { setConfig('climates', [...CONFIG.climates, [S(v).friendly_name || v, v]]); redraw(); } }}),
+          ...CONFIG.climates.map(c => button(`${c[0]}  ✕`, () => { setConfig('climates', CONFIG.climates.filter(x => x !== c)); redraw(); }))));
+      }},
     {id: 'lights', icon: '💡', label: 'Lights', value: () => lightsOn().length ? `${lightsOn().length} ${W('on')}` : W('off'), badge: () => lightsOn().length, hot: () => lightsOn().length > 0,
       fill: (body, redraw) => {
         body.append(row(button(W('allOff'), () => { lightsOn().forEach(d => deviceLight(d).setOn(false)); redraw(); }), button(W('allOn'), () => { lightsOf().forEach(d => deviceLight(d).setOn(true)); redraw(); })));
@@ -54,9 +63,19 @@ function summaryBar(devices) {
         body.append(cardAdd('lights', redraw, 'Add a light, switch or outlet…') || '');
       }},
     {id: 'people', icon: '👥', label: 'People', value: () => `${home().length} ${W('home')}`, badge: () => 0,
-      fill: body => tiles_(body, people().map(p => tile(TI('people'), p.name, isHome(p) ? W('home') : pretty(p.state || W('away')), null, isHome(p))))},
+      fill: (body, redraw) => {
+        tiles_(body, people().map(p => tile(TI('people'), p.name, isHome(p) ? W('home') : pretty(p.state || W('away')), null, isHome(p))));
+        if (viewer().admin) body.append(el('div', {className: 'sitem'}, el('b', {textContent: 'Add to This Card'}),
+          picker({items: entityItems(['person']).filter(i => CONFIG.people.hide.includes(S(i.value).friendly_name || i.name) || CONFIG.people.hide.includes(i.name)), placeholder: 'Show a person again…', onpick: v => { if (v) { const n = S(v).friendly_name; setConfig('people', {...CONFIG.people, hide: CONFIG.people.hide.filter(x => x !== n)}); redraw(); } }}),
+          picker({items: people().map(p => ({value: p.name, name: p.name})), placeholder: 'Remove a person…', onpick: v => { if (v) { setConfig('people', {...CONFIG.people, hide: [...CONFIG.people.hide, v]}); redraw(); } }}),
+          ...CONFIG.people.hide.map(n => button(`${n}  ✕`, () => { setConfig('people', {...CONFIG.people, hide: CONFIG.people.hide.filter(x => x !== n)}); redraw(); }))));
+      }},
     {id: 'appliances', icon: '🧺', label: 'Appliances', value: () => problems().length ? `${problems().length} ${W('problem')}` : running().length ? `${running().length} ${W('running')}` : W('idle'), badge: () => running().length + problems().length, hot: () => running().length + problems().length > 0,
-      fill: body => tiles_(body, appliances().map(a => { const s = applianceState(a); return tile(a.icon || TI('appliances'), a.name, `${s.text}${s.doorText}`, null, s.kind === 'done' || s.kind === 'run' || s.kind === 'bad'); }))},
+      fill: (body, redraw) => { tiles_(body, appliances().map(a => { const s = applianceState(a); return tile(a.icon || TI('appliances'), a.name, `${s.text}${s.doorText}`, null, s.kind === 'done' || s.kind === 'run' || s.kind === 'bad'); }));
+        if (viewer().admin) body.append(el('div', {className: 'sitem'}, el('b', {textContent: 'Add to This Card'}),
+          picker({items: entityItems(['input_select', 'sensor', 'binary_sensor', 'switch']), placeholder: 'Add an appliance (its status entity)…', onpick: v => { if (v) { setConfig('appliances', [...CONFIG.appliances, {name: S(v).friendly_name || v, icon: 'mdi:washing-machine', status: v}]); redraw(); } }}),
+          ...CONFIG.appliances.map(a => button(`${a.name}  ✕`, () => { setConfig('appliances', CONFIG.appliances.filter(x => x !== a)); redraw(); }))));
+      }},
     {id: 'security', icon: '🛡️', label: 'Security', value: () => alarmAlert() ? alarmWord() : openOnes().length ? `${openOnes().length} ${W('open')}` : alarmUp() ? alarmWord() : W('secure'), badge: () => openOnes().length, warn: () => openOnes().length > 0 || alarmAlert(),
       fill: (body, redraw) => {
         if (alarmId()) {
@@ -78,7 +97,7 @@ function summaryBar(devices) {
         body.append(grid);
         if (viewer().admin) {
           body.append(row(button(trim ? 'Done Removing' : 'Remove Doors From This List', () => { securityTrim = !securityTrim; redraw(); }, trim)));
-          body.append(cardAdd('security', redraw, 'Add a door, window, contact or sensor…'));
+          body.append(cardAdd('security', redraw, 'Add a door, window, contact or sensor…', ['binary_sensor', 'lock', 'cover', 'sensor', 'switch']));
           if (left('security').length) body.append(el('div', {className: 'sitem'}, el('small', {textContent: 'Removed: '}),
             ...left('security').map(x => button(`${nameOf(devices.find(d => d.id === x) || {name: x, kind: ''})}  ✕`, () => { keepSummary({leaveOut: {...S_().leaveOut, security: left('security').filter(y => y !== x)}}); redraw(); }))));
         }

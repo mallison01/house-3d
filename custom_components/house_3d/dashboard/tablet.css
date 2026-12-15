@@ -1110,3 +1110,8 @@ body.tablet .mapitem.on { background: #ffffff14 !important; }
 .volume .volnote { width: auto; flex: 1 1 100%; text-align: left; }
 body.tablet .mappage > .people { background: #1c1c1c !important; backdrop-filter: none !important; border: 0 !important; }
 body.tablet .mappage > .people * { color-scheme: dark; }
+/* a camera drawn as a model keeps an invisible button over it; while editing it is only a thin dashed ring with no icon, so the camera can be seen */
+body.editing .spot.camghost { background: transparent; color: transparent; border: 1px dashed #ff922bcc; }
+.spot.camghost > * { visibility: hidden; }
+.editfold { border: 1px solid #ffffff1f; border-radius: 10px; padding: 4px 8px; margin: 6px 0; }
+.editfold > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }

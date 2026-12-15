@@ -584,7 +584,8 @@ async function houseView(page, devices, roomId, go) {
     holder.addEventListener('wheel', e => { if (e.target.closest('.planzoom, button, input, select')) return; e.preventDefault(); const p = at(e); zoomAt(Math.exp(Math.max(-120, Math.min(120, e.deltaY)) * (CONFIG.planWheelSpeed ?? 0.0015)), p.x, p.y); }, {passive: false});       // wheel up zooms in; on the holder so a Common Area picture over the plan cannot swallow it
     root.addEventListener('dblclick', e => { if (!e.target.closest('.mark, .tag, .zone, .chip, g[class]')) apply(baseView.slice(), true); });
     root.addEventListener('pointerdown', e => {            // drag the empty picture to move it (buttons and tags keep their own drag)
-      if (e.target.closest('.mark, .tag, .zone, .chip, .zonespot, [class*=spot]') || e.button) return;
+      if (e.button === 1) e.preventDefault();               // the middle button drags the picture, even over a button
+      if (e.target.closest('.mark, .tag, .zone, .chip, .zonespot, [class*=spot]') && e.button !== 1 || e.button > 1) return;
       const box = holder.getBoundingClientRect(), unit = Math.max(view[2] / box.width, view[3] / box.height) || 1, from = [e.clientX, e.clientY, view[0], view[1]];
       const move = m => apply([from[2] - (m.clientX - from[0]) * unit, from[3] - (m.clientY - from[1]) * unit, view[2], view[3]]);
       addEventListener('pointermove', move); addEventListener('pointerup', () => removeEventListener('pointermove', move), {once: true});

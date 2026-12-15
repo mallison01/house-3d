@@ -263,6 +263,7 @@ function v3Props(st, THREE, {add, paints, devices, k, occ, raycaster}) {
     d.points.forEach(([x, y], index) => {
       const mesh = v3CamMesh(THREE, type), size = (cfg.cameraScale ?? 1.5) * (set.size || 1);
       mesh.scale.setScalar(size); mesh.position.set(x * k, (d.z || 0) > 0 ? d.z : 3, y * k);
+      if (type !== 'dome' && v3Buried(st, THREE, mesh.position)) { const spot = v3MountSpot(st, d, index); if (spot) mesh.position.set(spot.plan[0] * k, mesh.position.y, spot.plan[1] * k); }      // a camera that was placed inside a wall is shown on the wall's outer face, where it can be seen
       mesh.rotation.order = 'YZX'; mesh.rotation.y = -v3CamYaw(d, [x, y]) * Math.PI / 180;
       if (!mesh.userData.facesDown) mesh.rotation.z = -v3CamTilt(d) * Math.PI / 180;
       group.add(mesh); meshes[`${d.id}:${index}`] = mesh;
@@ -374,4 +375,12 @@ function props3dEditor(redraw) {
     num('Light Cast Into the Room', 'propLight', 0, 60, 'How much light the tree throws on its surroundings at night.', 6),
     field('Twinkle', choice([[false, 'Steady'], [true, 'Twinkle']], cfg().twinkle === true, v => set('twinkle', v)), 'Twinkle redraws the page continuously, which a slow tablet may not enjoy.'),
   ];
+}
+
+// true when a point sits inside solid wall geometry: the nearest sideways surface is seen from behind
+function v3Buried(st, THREE, p) {
+  const targets = []; (st.model.getObjectByName('HOUSE') || st.model).traverse(m => { if (m.isMesh && ![].concat(m.material).some(x => x.transparent || x.opacity < 0.95)) targets.push(m); });
+  const ray = new THREE.Raycaster(); let best = null; ray.far = 3;
+  for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)); ray.set(p, dir); const h = ray.intersectObjects(targets, false)[0]; if (h && (!best || h.distance < best.d)) best = {d: h.distance, back: h.face.normal.clone().transformDirection(h.object.matrixWorld).dot(dir) > 0.1}; }
+  return !!best && best.back;
 }

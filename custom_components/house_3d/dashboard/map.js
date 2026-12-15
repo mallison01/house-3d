@@ -116,7 +116,7 @@ function mapPage(page) {
   };
 
   const fingers = new Map();
-  view.onpointerdown = e => { if (!e.target.closest('button')) { view.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); } };
+  view.onpointerdown = e => { if (e.button > 1) return; if (e.button === 1) e.preventDefault(); if (e.button === 1 || !e.target.closest('button')) { view.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); } };
   view.onpointermove = e => {
     const from = fingers.get(e.pointerId);
     if (!from) return;

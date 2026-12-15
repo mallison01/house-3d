@@ -309,16 +309,18 @@ function editDevice(d, x, y, nearby, all, redrawPlan) {
       shiftBlock = (el('details', {className: 'v3aim shiftfold'}, el('summary', {textContent: `Shift on Simple Plan: ${off[0]}, ${off[1]}`}), el('div', {className: 'nudge'}, button('Left', shift(-1, 0)), button('Up', shift(0, -1)), button('Right', shift(1, 0)), button('Down', shift(0, 1)), button('Reset', shift(-off[0] / step, -off[1] / step)))));
     }
     // a camera has the same menu here as in 3D Edit: type, aim, mounting and the three sizes
-    if (d.kind === 'camera' && typeof v3CamControls === 'function') body.append(v3CamControls({id: `D:${d.id}:0`, save: (p, z) => { d.points[0] = p; savePoint(d.id, 0, p); if (z != null) { d.z = z; savePatch([d.id], {z}); } }}, () => { redraw(); redrawPlan(); }) || '');
+    const foldBox = (title, open, ...nodes) => el('details', {className: 'editfold', open}, el('summary', {textContent: title}), ...nodes.filter(Boolean));
+    if (d.kind === 'camera' && typeof v3CamControls === 'function') body.append(foldBox('Camera', true, v3CamControls({id: `D:${d.id}:0`, save: (p, z) => { d.points[0] = p; savePoint(d.id, 0, p); if (z != null) { d.z = z; savePatch([d.id], {z}); } }}, () => { redraw(); redrawPlan(); })));
+    const combine = [];
     const members = membersOf(d).map(id => all.find(o => o.id === id)).filter(Boolean);
-    for (const m of members) body.append(row(el('span', {textContent: m.name}), button('Split Off', () => {
+    for (const m of members) combine.push(row(el('span', {textContent: m.name}), button('Split Off', () => {
       layout.groups[d.id] = membersOf(d).filter(id => id !== m.id);
       if (!layout.groups[d.id].length) delete layout.groups[d.id];
       done();
     })));
     const others = all.filter(o => o.id !== d.id && !grouped().has(o.id) && !membersOf(o).length);
     const select = picker({items: deviceItems(others), placeholder: 'Choose a device…', onpick: v => { if (!v) return; (layout.groups ||= {})[d.id] = [...membersOf(d), v]; done(); }});
-    body.append(el('label', {className: 'pick'}, el('span', {textContent: 'Combine With'}), select));
+    combine.push(el('label', {className: 'pick'}, el('span', {textContent: 'Combine With'}), select));
     const ghost = el('select', {}, el('option', {value: '', textContent: 'Show Icon'}), el('option', {value: 'hide', textContent: 'Hidden (Tap Area Only)'}));
     ghost.value = d.hideIcon ? 'hide' : '';
     ghost.onchange = async () => { d.hideIcon = ghost.value ? true : undefined; await savePatch([d.id], {hideIcon: ghost.value ? true : null}); done(); };
@@ -338,6 +340,7 @@ function editDevice(d, x, y, nearby, all, redrawPlan) {
       pick('Fan Is Controlled By', 'fanEntity', ['fan', 'switch'], d.entities.find(e => e.startsWith('fan.')));
       pick('Light on This Fan', 'lightEntity', ['light', 'switch'], d.entities.find(e => e.startsWith('light.') && !e.includes('_segment_')));
     }
+    body.append(foldBox('Combine With Another Device', members.length > 0, ...combine));
     if (shiftBlock) body.append(shiftBlock);               // the plan-only shift is last and folded, so it is never hit by accident
   });
 }

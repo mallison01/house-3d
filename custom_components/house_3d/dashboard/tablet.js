@@ -7,6 +7,24 @@ async function tablet(devices) {
   const stage = $('#stage');
   const main = el('div', {id: 'main'}), page = el('div', {id: 'page'}), nav = el('nav'), side = el('div', {id: 'side'});
   stage.before(main);
+  {                                                          // the Common Area picture zooms and drags like every other plan: wheel, + and -, middle button or empty picture to drag
+    const wrap = $('#wrap'); let z = 1, tx = 0, ty = 0;
+    const apply = () => { const r = stage.getBoundingClientRect(), w = wrap.offsetWidth * z, h = wrap.offsetHeight * z, cx = (r.width - wrap.offsetWidth) / 2, cy = (r.height - wrap.offsetHeight) / 2;
+      const lim = (v, size, room, c) => { if (z === 1) return 0; const hi = Math.max(-c, room - size - c), lo = Math.min(-c, room - size - c); return Math.min(hi, Math.max(lo, v)); };
+      tx = lim(tx, w, r.width, cx); ty = lim(ty, h, r.height, cy);
+      wrap.style.transformOrigin = '0 0'; wrap.style.transform = z === 1 && !tx && !ty ? '' : `translate(${tx}px, ${ty}px) scale(${z})`; };
+    const zoomAt = (f, cx, cy) => { const nz = Math.min(8, Math.max(1, z * f)), k = nz / z, r = wrap.getBoundingClientRect(), L = r.left - tx, T = r.top - ty; tx = cx - L - (cx - L - tx) * k; ty = cy - T - (cy - T - ty) * k; z = nz; if (z === 1) { tx = 0; ty = 0; } apply(); };
+    stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * (CONFIG.planWheelSpeed ?? 0.0015)), e.clientX, e.clientY); }, {passive: false});
+    stage.addEventListener('pointerdown', e => {
+      if (e.button === 1) e.preventDefault();
+      if (e.button > 1 || (e.button === 0 && (z === 1 || e.target.closest('button, .spot, .tag, input, select')))) return;
+      const from = [e.clientX, e.clientY, tx, ty], move = m => { tx = from[2] + m.clientX - from[0]; ty = from[3] + m.clientY - from[1]; apply(); };
+      addEventListener('pointermove', move); addEventListener('pointerup', () => removeEventListener('pointermove', move), {once: true});
+    });
+    stage.addEventListener('dblclick', e => { if (!e.target.closest('button, .spot, .tag')) { z = 1; tx = ty = 0; apply(); } });
+    const bar = el('div', {className: 'planzoom'}, button('+', () => { const r = stage.getBoundingClientRect(); zoomAt(1 / 0.85, r.left + r.width / 2, r.top + r.height / 2); }), button('−', () => { const r = stage.getBoundingClientRect(); zoomAt(0.85, r.left + r.width / 2, r.top + r.height / 2); }));
+    stage.append(bar); stage.style.position ||= 'relative'; window.commonZoomReset = () => { z = 1; tx = ty = 0; apply(); };
+  }
   const ctabs = el('div', {id: 'ctabs', className: 'rooms'});
   const summary = summaryBar(devices);
   main.append(ctabs, stage, page, summary.node, nav);

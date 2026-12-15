@@ -123,15 +123,39 @@ function v3Bar(bar, st, THREE) {
   const undoButton = button('Undo', () => undoEdit()); undoButton.hidden = !editing; st.undoButton = undoButton;
   // a tap area placed in the middle of the screen, on whatever surface is there (a garage door, a window shade, the 3D printer); tap it in Edit to choose its device
   const tapAreaButton = button('Add Tap Area', () => {
-    const k = CONFIG.view3d.feetPerPlanUnit, p = st.occ?.pointAt(0, 0, 0.3) || st.controls.target, plan = [Math.round(p.x / k), Math.round(p.z / k)], where = roomAtPlan('house', plan), key = where === 'common' ? 'outside' : where;
+    const k = CONFIG.view3d.feetPerPlanUnit, p = st.occ3?.pointAt(0, 0, 0.3) || st.controls.target, plan = [Math.round(p.x / k), Math.round(p.z / k)], where = roomAtPlan('house', plan), key = where === 'common' ? 'outside' : where;
     ((layout.zones ||= {})[key] ||= []).push({id: 'z' + Date.now().toString(36), name: 'Tap Area', at: plan, z: Math.round(p.y * 10) / 10, size: 28, device: '', tap: 'toggle', hold: 'card'});
     saveLayout(); st.rebuild(); note?.('Tap area added. Tap it to choose what it controls, drag it onto the spot.');
   });
+  const cornersButton = button('Draw Tap Area Corners', () => {
+    if (st.drawZone) {                                                     // second press: make the area from the corners clicked so far
+      const pts = st.drawZone.pts; st.drawZone.off(); st.drawZone = null;
+      if (pts.length >= 3) {
+        const k = CONFIG.view3d.feetPerPlanUnit, c = pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length, a[2] + p[2] / pts.length], [0, 0, 0]), plan = [Math.round(c[0] / k), Math.round(c[2] / k)], where = roomAtPlan('house', plan), key = where === 'common' ? 'outside' : where;
+        ((layout.zones ||= {})[key] ||= []).push({id: 'z' + Date.now().toString(36), name: 'Tap Area', shape: 'poly3d', pts3: pts.map(p => p.map(v => +v.toFixed(2))), at: plan, z: +c[1].toFixed(1), size: 28, device: '', tap: 'toggle', hold: 'card'});
+        saveLayout(); note?.('Tap area made. Tap it in Edit to choose its device.');
+      } else note?.('A tap area needs at least three corners.');
+      st.rebuild(); cornersButton.textContent = 'Draw Tap Area Corners'; cornersButton.classList.remove('on'); return;
+    }
+    const THREEL = V3.lib.THREE, pts = [], dots = [], line = new THREEL.Line(new THREEL.BufferGeometry(), new THREEL.LineBasicMaterial({color: 0xff922b, depthTest: false}));
+    line.renderOrder = 999; st.group.add(line);
+    const onClick = e => {
+      if (e.button) return;
+      const r = st.canvas.getBoundingClientRect(), p = st.occ3?.pointAt((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1, 0.05); if (!p) return;
+      e.stopPropagation(); pts.push([p.x, p.y, p.z]);
+      const dot = new THREEL.Mesh(new THREEL.SphereGeometry(0.18, 10, 10), new THREEL.MeshBasicMaterial({color: 0xff922b, depthTest: false})); dot.position.set(p.x, p.y, p.z); dot.renderOrder = 999; st.group.add(dot); dots.push(dot);
+      line.geometry.setFromPoints([...pts, pts[0]].map(q => new THREEL.Vector3(...q))); st.want = true; note?.(`${pts.length} corner${pts.length > 1 ? 's' : ''}. Click the next corner, or press the button again to finish.`);
+    };
+    st.canvas.addEventListener('click', onClick, true);
+    st.drawZone = {pts, off: () => { st.canvas.removeEventListener('click', onClick, true); line.removeFromParent(); dots.forEach(d => d.removeFromParent()); st.want = true; }};
+    cornersButton.textContent = 'Finish Tap Area'; cornersButton.classList.add('on'); note?.('Click each corner of the area on the surface (a door, a shade, a printer).');
+  });
+  cornersButton.hidden = !editing; st.cornersButton = cornersButton;
   tapAreaButton.hidden = !editing; st.tapAreaButton = tapAreaButton;
   st.hiddenButton = hiddenButton; hiddenButton.hidden = !editing; st.onHidden();
   const tools = [
     walkButton,
-    ...(viewer().admin ? [hiddenButton, undoButton, tapAreaButton] : []),
+    ...(viewer().admin ? [hiddenButton, undoButton, tapAreaButton, cornersButton] : []),
     ...(st.roof ? [roofButton] : []),
     ...(viewer().admin ? [button(v3Words('saveView'), () => {
       const name = prompt(v3Words('saveViewAsk'), spots[0][1]);
@@ -309,7 +333,7 @@ function v3Items(st, THREE, devices, wrap) {
       const from = [e.clientX, e.clientY]; let moved = false;
       const spot = m => {
         const r = st.canvas.getBoundingClientRect(), nx = (m.clientX - r.left) / r.width * 2 - 1, ny = -((m.clientY - r.top) / r.height) * 2 + 1;
-        if (cfg.snap !== false) { const p = occ.pointAt(nx, ny, cfg.snapOffsetFt ?? 0.3); if (p) return {plan: [Math.round(p.x / k), Math.round(p.z / k)], z: Math.round(p.y * 10) / 10}; }
+        if (cfg.snap !== false) { const p = occ.pointAt(nx, ny, cfg.snapOffsetFt ?? 0.3); if (p && !(at.y > 2 && p.y < 0.6)) return {plan: [Math.round(p.x / k), Math.round(p.z / k)], z: Math.round(p.y * 10) / 10}; }
         const hit = new THREE.Vector3();
         raycaster.setFromCamera(new THREE.Vector2(nx, ny), st.camera);
         return raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -at.y), hit) ? {plan: [Math.round(hit.x / k), Math.round(hit.z / k)], z: null} : null;       // no surface: slide at the current height
@@ -341,11 +365,11 @@ function v3Items(st, THREE, devices, wrap) {
     const key = roomKeyOf(d) || 'outside', fanBlades = (d.kind === 'fan' && fanEntityOf(d)) || filterFan(d);
     d.points.forEach(([x, y], index) => {
       const lit = members(d).find(p => p.kind === 'light' || fanLight(p)), ghost = (d.hideIcon || v3CamType(d)) && !alerting(d);       // a camera drawn as a model keeps an invisible button over it
-      const dot = el('button', {className: 'spot keep devspot', title: nameOf(d)});
+      const dot = el('button', {className: 'spot keep devspot' + (v3CamType(d) ? ' camghost' : ''), title: nameOf(d)});
       const at = new THREE.Vector3(x * k, (d.z || 0) > 0 ? d.z : 3, y * k);
       if (bare(d) && fanBlades) { dot.classList.add('ghost'); dot.style.setProperty('--dot', dotSize(1.7)); pressable(dot, e => deviceCard(d, e.clientX, e.clientY), quickToggle(d, devices, true)); at.y = (d.z ?? 7.5) - 0.4; }
       else {
-        if (ghost) dot.style.setProperty('--dot', dotSize(d.tapSize || 1.5));
+        if (ghost) dot.style.setProperty('--dot', dotSize(d.tapSize || (v3CamType(d) ? 1 : 1.5)));
         pressable(dot, e => deviceCard(d, e.clientX, e.clientY), quickToggle(d, devices));
         paints.push(() => {
           const on = lit ? deviceLight(lit).on() : members(d).flatMap(p => p.entities).some(e => S(e).state === 'on' && /^(light|fan|switch)\./.test(e));
@@ -385,13 +409,15 @@ function v3Items(st, THREE, devices, wrap) {
     if (!z.at) continue;
     const plan = key === 'common' ? commonPlan(z.at) : z.at, node = el('button', {className: 'spot keep zonespot ghost', title: z.name || 'Tap Area'});
     node.style.setProperty('--dot', dotSize(Math.max(1.3, Math.min(3, (z.size || 28) / 22))));
-    zonePress(node, z, devices);
-    parityNote('v3', parityZone(z, devices));
+    if (z.shape !== 'poly3d') { zonePress(node, z, devices); parityNote('v3', parityZone(z, devices)); }
     add(node, roomAtPlan(key, plan), new THREE.Vector3(plan[0] * k, z.z ?? 3, plan[1] * k), {id: `Z:${z.id}`, edit: m => zoneEditor(m.clientX, m.clientY, key, z, devices, st.rebuild), save: (p, height) => {
+      if (z.shape === 'poly3d') { const dx = (p[0] - z.at[0]) * k, dz = (p[1] - z.at[1]) * k, dy = height != null ? height - (z.z ?? 0) : 0; z.pts3 = z.pts3.map(([x, y, w]) => [+(x + dx).toFixed(2), +(y + dy).toFixed(2), +(w + dz).toFixed(2)]); }
       z.at = key === 'common' ? cam.at(p[0], p[1], 0).map((v, i) => Math.round(v / info.res[i] * 1000) / 10) : p; if (height != null) z.z = height; saveLayout();
     }});
+    if (z.shape === 'poly3d') st.items[st.items.length - 1].editOnly = true;
   }
   v3Props(st, THREE, {add, paints, devices, k, occ, raycaster});
+  v3PolyZones(st, THREE, {devices, k, occ, raycaster});
   st.paint = () => paints.forEach(f => f());
   st.rebuild = () => { st.group?.removeFromParent(); st.fans.forEach(() => {}); v3Lights(st, THREE, devices, wrap); };
   // which items show: every button that can really be seen. The model is drawn as depth (occlude3d.js), so a button behind a wall, a floor or a piece of
@@ -399,12 +425,13 @@ function v3Items(st, THREE, devices, wrap) {
   const eye = new THREE.Vector3();
   st.place = () => {
     if (!editing && st.showHidden) { st.showHidden = false; st.onHidden?.(); }
-    st.hiddenButton && (st.hiddenButton.hidden = !editing); st.undoButton && (st.undoButton.hidden = !editing); st.tapAreaButton && (st.tapAreaButton.hidden = !editing);
+    st.hiddenButton && (st.hiddenButton.hidden = !editing); st.undoButton && (st.undoButton.hidden = !editing); st.tapAreaButton && (st.tapAreaButton.hidden = !editing); st.cornersButton && (st.cornersButton.hidden = !editing);
     const w = st.canvas.clientWidth, h = st.canvas.clientHeight, v = new THREE.Vector3(), view = st.view ?? '', solid = cfg.hideBehind !== false && occ.update();
     for (const it of st.items) {
       let here = !cfg.onlyRoom || view === '' || it.key === view;
       if (it.drag?.id?.startsWith('L:outside:') && view !== 'outside') here = false;      // the outside lights button belongs to the Outside view only
-      if (it.hiddenFixture && !(st.showHidden && editing)) here = false;        // hidden fixtures only appear while editing, with the toggle on
+      if (it.hiddenFixture && !(st.showHidden && editing)) here = false;
+      if (it.editOnly && !editing) here = false;        // hidden fixtures only appear while editing, with the toggle on
       v.copy(it.at).project(st.camera);
       let show = here && v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05;
       let behind = false;
@@ -522,3 +549,35 @@ function roomAtPlan(key, p) {
 }
 
 popClosed = () => { const st = V3.state; if (!st) return; st.selId = null; st.gizmoOff?.(); st.gizmoOff = null; st.aimOff?.(); st.aimOff = null; st.drawPanel?.(null); st.want = true; };
+
+// Tap areas drawn on a 3D surface (a garage door, a window shade, the printer): each is a flat patch made of the corners that were clicked.
+// While editing it shows as an orange patch; otherwise it is invisible and a click (or a long press) on it runs the same tap and hold as any tap area.
+function v3PolyZones(st, THREE, {devices, k}) {
+  st.polyOff?.(); const patches = [], cvs = st.canvas;
+  const group = new THREE.Group(); st.group.add(group);
+  for (const [key, zones] of Object.entries(layout.zones || {})) for (const z of zones) {
+    if (z.shape !== 'poly3d' || !z.pts3?.length || z.pts3.length < 3) continue;
+    const v = z.pts3.map(p => new THREE.Vector3(...p)), pos = [];
+    for (let i = 1; i < v.length - 1; i++) pos.push(...v[0].toArray(), ...v[i].toArray(), ...v[i + 1].toArray());
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    const mat = new THREE.MeshBasicMaterial({color: 0xff922b, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthTest: false, visible: !!editing}), mesh = new THREE.Mesh(geo, mat);
+    mesh.renderOrder = 500; group.add(mesh);
+    const node = el('button'); zonePress(node, z, devices);
+    patches.push({z, mesh, node});
+  }
+  const hit = e => {
+    if (editing || !patches.length) return null;
+    const r = cvs.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), st.camera);
+    const hits = ray.intersectObjects(patches.map(p => p.mesh), false); if (!hits.length) return null;
+    const walls = []; (st.model.getObjectByName('HOUSE') || st.model).traverse(m => { if (m.isMesh && ![].concat(m.material).some(x => x.transparent || x.opacity < 0.95)) walls.push(m); });
+    const wall = ray.intersectObjects(walls, false)[0];
+    if (wall && wall.distance < hits[0].distance - 0.15) return null;                      // something solid is in front of it
+    return patches.find(p => p.mesh === hits[0].object);
+  };
+  let down = null;
+  const onDown = e => { if (e.button) return; const p = hit(e); down = p ? {p, x: e.clientX, y: e.clientY} : null; if (p) p.node.dispatchEvent(new PointerEvent('pointerdown', {clientX: e.clientX, clientY: e.clientY})); };
+  const onUp = e => { if (!down) return; const d = down; down = null; d.p.node.dispatchEvent(new PointerEvent('pointerup', {})); if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) d.p.node.dispatchEvent(new MouseEvent('click', {clientX: e.clientX, clientY: e.clientY})); };
+  cvs.addEventListener('pointerdown', onDown); cvs.addEventListener('pointerup', onUp);
+  st.polyOff = () => { cvs.removeEventListener('pointerdown', onDown); cvs.removeEventListener('pointerup', onUp); group.removeFromParent(); };
+  st.polyPatches = patches;
+}
