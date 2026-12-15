@@ -196,7 +196,10 @@ function v3MountSpot(st, d, index) {
     const spot = base.clone().addScaledVector(n, -h2.dist).addScaledVector(corner.m, -corner.d), diag = n.clone().add(corner.m).normalize();
     return {plan: [Math.round(spot.x / k), Math.round(spot.z / k)], z: base.y, yaw: (Math.round(Math.atan2(diag.z, diag.x) * 36 / Math.PI) * 5 + 360) % 360, dist: best.dist};
   }
-  return {plan: [Math.round(h2.p.x / k), Math.round(h2.p.z / k)], z: pt && base.y, yaw: (Math.round(Math.atan2(n.z, n.x) * 36 / Math.PI) * 5 + 360) % 360, dist: best.dist};
+  // a wall made of layers (framing, sheathing, siding) has an outer face further out than the first surface met: walk outward through layers closer than the reach
+  let face = h2.p.clone(), layers = 0; const gap = CONFIG.view3d.cameraLayerFt ?? 0.6;
+  while (layers++ < 6) { const next = cast(face.clone().addScaledVector(n, 0.03), n); if (!next || next.dist > gap || Math.abs(next.n.y) >= 0.5) break; face = next.p.clone(); }
+  return {plan: [Math.round(face.x / k), Math.round(face.z / k)], z: pt && base.y, yaw: (Math.round(Math.atan2(n.z, n.x) * 36 / Math.PI) * 5 + 360) % 360, dist: best.dist};
 }
 // aim buttons for the camera being edited in 3D (shown in the edit panel); null for anything that is not a camera model
 function v3CamControls(drag, refresh) {
@@ -263,7 +266,7 @@ function v3Props(st, THREE, {add, paints, devices, k, occ, raycaster}) {
     d.points.forEach(([x, y], index) => {
       const mesh = v3CamMesh(THREE, type), size = (cfg.cameraScale ?? 1.5) * (set.size || 1);
       mesh.scale.setScalar(size); mesh.position.set(x * k, (d.z || 0) > 0 ? d.z : 3, y * k);
-      if (type !== 'dome' && v3Buried(st, THREE, mesh.position)) { const spot = v3MountSpot(st, d, index); if (spot) mesh.position.set(spot.plan[0] * k, mesh.position.y, spot.plan[1] * k); }      // a camera that was placed inside a wall is shown on the wall's outer face, where it can be seen
+      if (type !== 'dome') { const out = v3Unbury(st, THREE, mesh.position); if (out) mesh.position.copy(out); }      // a camera that was placed inside a wall is shown on the wall's outer face, where it can be seen
       mesh.rotation.order = 'YZX'; mesh.rotation.y = -v3CamYaw(d, [x, y]) * Math.PI / 180;
       if (!mesh.userData.facesDown) mesh.rotation.z = -v3CamTilt(d) * Math.PI / 180;
       group.add(mesh); meshes[`${d.id}:${index}`] = mesh;
@@ -377,10 +380,13 @@ function props3dEditor(redraw) {
   ];
 }
 
-// true when a point sits inside solid wall geometry: the nearest sideways surface is seen from behind
-function v3Buried(st, THREE, p) {
+// a camera placed inside a wall: the point on the wall's outermost face, found by going out through every layer (framing, siding, trim) that sits within a few inches of the last; null when it is not inside anything
+function v3Unbury(st, THREE, p) {
   const targets = []; (st.model.getObjectByName('HOUSE') || st.model).traverse(m => { if (m.isMesh && ![].concat(m.material).some(x => x.transparent || x.opacity < 0.95)) targets.push(m); });
   const ray = new THREE.Raycaster(); let best = null; ray.far = 3;
-  for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)); ray.set(p, dir); const h = ray.intersectObjects(targets, false)[0]; if (h && (!best || h.distance < best.d)) best = {d: h.distance, back: h.face.normal.clone().transformDirection(h.object.matrixWorld).dot(dir) > 0.1}; }
-  return !!best && best.back;
+  for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)); ray.set(p, dir); const h = ray.intersectObjects(targets, false)[0]; if (h && (!best || h.distance < best.h.distance)) best = {h, dir, back: h.face.normal.clone().transformDirection(h.object.matrixWorld).dot(dir) > 0.1}; }
+  if (!best || !best.back) return null;
+  ray.set(p, best.dir); const hits = ray.intersectObjects(targets, false); let last = hits[0];
+  for (const h of hits.slice(1)) { if (h.distance - last.distance > (CONFIG.view3d.cameraLayerFt ?? 0.3)) break; last = h; }
+  return last.point.clone().addScaledVector(best.dir, 0.04);
 }
