@@ -40,7 +40,7 @@ async function view3dPage(page, devices = [], redrawSetter = null) {
       const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 0.5, 2000);
       const sun = new THREE.DirectionalLight(0xfff2dc, CONFIG.view3d.sun); sun.position.set(-60, 120, 80);
       scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x403830, CONFIG.view3d.ambient), sun);
-      const controls = new lib.OrbitControls(camera, renderer.domElement);
+      const controls = new lib.OrbitControls(camera, renderer.domElement); controls.mouseButtons.MIDDLE = 2;       // the middle button drags the house around
       controls.enableDamping = true; controls.maxPolarAngle = Math.PI / 2 - 0.02;
       const loader = new lib.GLTFLoader();
       loader.setDRACOLoader(new lib.DRACOLoader().setDecoderPath(lib.base + 'jsm/libs/draco/gltf/'));
@@ -120,10 +120,18 @@ function v3Bar(bar, st, THREE) {
   st.onWalk();
   const hiddenButton = button('', () => { st.showHidden = !st.showHidden; st.onHidden(); st.place?.(); });
   st.onHidden = () => { hiddenButton.textContent = st.showHidden ? 'Hide Hidden Fixtures' : 'Show Hidden Fixtures'; hiddenButton.classList.toggle('on', !!st.showHidden); };
+  const undoButton = button('Undo', () => undoEdit()); undoButton.hidden = !editing; st.undoButton = undoButton;
+  // a tap area placed in the middle of the screen, on whatever surface is there (a garage door, a window shade, the 3D printer); tap it in Edit to choose its device
+  const tapAreaButton = button('Add Tap Area', () => {
+    const k = CONFIG.view3d.feetPerPlanUnit, p = st.occ?.pointAt(0, 0, 0.3) || st.controls.target, plan = [Math.round(p.x / k), Math.round(p.z / k)], where = roomAtPlan('house', plan), key = where === 'common' ? 'outside' : where;
+    ((layout.zones ||= {})[key] ||= []).push({id: 'z' + Date.now().toString(36), name: 'Tap Area', at: plan, z: Math.round(p.y * 10) / 10, size: 28, device: '', tap: 'toggle', hold: 'card'});
+    saveLayout(); st.rebuild(); note?.('Tap area added. Tap it to choose what it controls, drag it onto the spot.');
+  });
+  tapAreaButton.hidden = !editing; st.tapAreaButton = tapAreaButton;
   st.hiddenButton = hiddenButton; hiddenButton.hidden = !editing; st.onHidden();
   const tools = [
     walkButton,
-    ...(viewer().admin ? [hiddenButton] : []),
+    ...(viewer().admin ? [hiddenButton, undoButton, tapAreaButton] : []),
     ...(st.roof ? [roofButton] : []),
     ...(viewer().admin ? [button(v3Words('saveView'), () => {
       const name = prompt(v3Words('saveViewAsk'), spots[0][1]);
@@ -206,10 +214,20 @@ function v3FloorLight(st, THREE, devices, night) {
     // a light below the ceiling (a cabinet strip, a lamp) also glows where it is, since the floor is too far to show it
     const outdoors = roomKeyOf(d) === 'outside';
     if (outdoors && st.view !== 'outside') { /* outside lights only glow on the Outside view */ }
-    else if (outdoors) d.points.forEach(([x, y], i) => {                  // an outside light (eaves, porch, sconce) glows where it is and lights the ground under it, at any height
-      halos.push({key: d.id + i, x: x * k, y: d.z ?? 8, z: y * k, s: bright, color, size: cfg.outsideHaloSize ?? 2.5});
-      halos.push({key: d.id + i + 'g', x: x * k, y: 0.15, z: y * k, s: bright * (cfg.outsideGroundStrength ?? 0.35), color, size: (cfg.outsideHaloSize ?? 2.5) * 1.6});
-    });
+    else if (outdoors) {                                              // an outside light glows where it is and lights the ground under it; a string of lights (eaves, trim) glows all along its path, like the cabinet strips
+      const path = d.points.length > 1 ? [...d.points, ...(d.closed ? [d.points[0]] : [])] : d.points, spacing = cfg.stringSpacingFt ?? 1.5, pts = [];
+      for (let n = 0; n < path.length; n++) {
+        const a = path[n], b = path[n + 1];
+        if (!b) { pts.push(a); break; }
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]) * k, steps = Math.max(1, Math.round(len / spacing));
+        for (let t = 0; t < steps; t++) pts.push([a[0] + (b[0] - a[0]) * t / steps, a[1] + (b[1] - a[1]) * t / steps]);
+      }
+      const many = pts.length > d.points.length;
+      pts.forEach(([x, y], i) => {
+        halos.push({key: d.id + 'o' + i, x: x * k, y: d.z ?? 8, z: y * k, s: bright * (many ? 0.8 : 1), color, size: many ? (cfg.stringGlowSizeFt ?? 1.8) : (cfg.outsideHaloSize ?? 2.5)});
+        if (!many || i % 2 === 0) halos.push({key: d.id + 'o' + i + 'g', x: x * k, y: 0.15, z: y * k, s: bright * (cfg.outsideGroundStrength ?? 0.35), color, size: (many ? (cfg.stringGlowSizeFt ?? 1.8) : (cfg.outsideHaloSize ?? 2.5)) * 1.6});
+      });
+    }
     else if ((d.z ?? 8) <= (cfg.haloMaxHeight ?? 6)) d.points.forEach(([x, y], i) => halos.push({key: d.id + i, x: x * k, y: d.z ?? 4, z: y * k, s: bright, color}));
   }
   st.halos ||= new Map();
@@ -266,7 +284,7 @@ function v3Items(st, THREE, devices, wrap) {
     const it = st.items.find(i => i.drag?.id === st.selId);
     return editing && it ? el('div', {className: 'v3aim v3pos'}, el('h5', {textContent: 'Position in 3D'}), ...positionBody(it, () => {})) : null;
   };
-  const drawPanel = item => {
+  const drawPanel = st.drawPanel = item => {
     if (!panel.isConnected) wrap.append(panel);
     const own = item && cardTail && pop?.box.isConnected;             // when the button's own edit card is open, it carries these controls: one menu, not two
     panel.hidden = !editing || !item || !!own;
@@ -286,7 +304,7 @@ function v3Items(st, THREE, devices, wrap) {
     st.items.push(item);
     if (!drag) return item;
     node.addEventListener('pointerdown', e => {                               // editing: drag to move (snapping to what is under the pointer), tap to edit (the plan's own behavior)
-      if (!editing) return;
+      if (!editing || e.button) return;                                     // only the main button moves or edits; right and middle buttons belong to the camera
       e.preventDefault(); e.stopPropagation();
       const from = [e.clientX, e.clientY]; let moved = false;
       const spot = m => {
@@ -299,7 +317,7 @@ function v3Items(st, THREE, devices, wrap) {
       const move = m => { if (Math.hypot(m.clientX - from[0], m.clientY - from[1]) > 6) { moved = true; const s = spot(m); if (s) { at.set(s.plan[0] * k, s.z ?? at.y, s.plan[1] * k); st.place(); } } };
       const up = m => {
         removeEventListener('pointermove', move);
-        if (!moved) { st.selId = drag.id; closePop(); cardTail = () => st.positionControls(); const opened = drag.edit(m); drawPanel(item); v3AimHandle(st); return opened; }
+        if (!moved) { st.selId = drag.id; closePop(true); cardTail = () => st.positionControls(); const opened = drag.edit(m); drawPanel(item); v3AimHandle(st); return opened; }
         const s = spot(m); if (s) drag.save(s.plan, s.z);
         st.selId = drag.id; st.rebuild();
       };
@@ -314,9 +332,11 @@ function v3Items(st, THREE, devices, wrap) {
   const paints = [];
   // devices: the plan's own rule for which show, with its icons, ghost tap areas, alert color and tap/hold
   for (const d of devices) {
-    if (!d.points?.length || d.line || grp.has(d.id) || cfg.kinds[d.kind] === false) continue;
+    if (!d.points?.length || cfg.kinds[d.kind] === false) continue;
+    const special = d.line || grp.has(d.id);                // part of a strip or a combined device: no button of its own, but placeable (Show Hidden Fixtures)
+    if (special && d.kind !== 'light' && d.kind !== 'fan') continue;
     const shown = onMap(d) && (d.kind !== 'climate' || d.entities.some(e => e.startsWith('climate.')));
-    const extra = !shown && (d.kind === 'light' || d.kind === 'fan');      // a light with no button of its own: built too, but only on screen while Show Hidden Fixtures is on, so it can be placed
+    const extra = (special || !shown) && (d.kind === 'light' || d.kind === 'fan');      // a light with no button of its own: built too, but only on screen while Show Hidden Fixtures is on, so it can be placed
     if (!shown && !extra) continue;                         // the plan's own rule: a shade or door button only shows when it is set to show
     const key = roomKeyOf(d) || 'outside', fanBlades = (d.kind === 'fan' && fanEntityOf(d)) || filterFan(d);
     d.points.forEach(([x, y], index) => {
@@ -379,7 +399,7 @@ function v3Items(st, THREE, devices, wrap) {
   const eye = new THREE.Vector3();
   st.place = () => {
     if (!editing && st.showHidden) { st.showHidden = false; st.onHidden?.(); }
-    st.hiddenButton && (st.hiddenButton.hidden = !editing);
+    st.hiddenButton && (st.hiddenButton.hidden = !editing); st.undoButton && (st.undoButton.hidden = !editing); st.tapAreaButton && (st.tapAreaButton.hidden = !editing);
     const w = st.canvas.clientWidth, h = st.canvas.clientHeight, v = new THREE.Vector3(), view = st.view ?? '', solid = cfg.hideBehind !== false && occ.update();
     for (const it of st.items) {
       let here = !cfg.onlyRoom || view === '' || it.key === view;
@@ -423,6 +443,8 @@ function view3dEditor(redraw) {
     num('Glow Halo Strength', 'haloStrength', 0, 3, 'How bright the glow around a low light is.'),
     num('Glow Halo Size (feet)', 'haloSize', 0.5, 20, 'How wide the glow around a low light is.', 3),
     num('Outside Light Glow Size (feet)', 'outsideHaloSize', 1, 30, 'How wide the glow around an outside light (eaves, porch, sconce) is. The glow on the ground is larger.', 3),
+    num('String Light Glow Size (feet)', 'stringGlowSizeFt', 0.5, 10, 'How wide the glow of each bulb along a string of outside lights is.', 3),
+    num('String Light Spacing (feet)', 'stringSpacingFt', 0.5, 6, 'Distance between the glow points along a string of outside lights.', 3),
     num('Outside Ground Glow', 'outsideGroundStrength', 0, 2, 'How bright the glow on the ground under an outside light is, compared with the light itself.', 3),
     num('Brightest Floor Glow', 'floorGlowMax', 0.1, 3, 'Where several lights overlap (the kitchen cans) their glow adds up; it eases off toward this ceiling instead of blowing out to white. Raise Light Strength to brighten a dim room like the dining room.'),
     num('Light Strength', 'lightStrength', 0, 5, 'How strongly lit lights brighten the floor.'),
@@ -498,3 +520,5 @@ function roomAtPlan(key, p) {
     for (const [a, b, c, d] of rects) { const dist = Math.hypot(Math.max(a - p[0], 0, p[0] - c), Math.max(b - p[1], 0, p[1] - d)); if (dist < far) { far = dist; best = id; } }
   return best;
 }
+
+popClosed = () => { const st = V3.state; if (!st) return; st.selId = null; st.gizmoOff?.(); st.gizmoOff = null; st.aimOff?.(); st.aimOff = null; st.drawPanel?.(null); st.want = true; };

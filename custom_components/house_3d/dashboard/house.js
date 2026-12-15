@@ -254,13 +254,22 @@ function houseLighting(root, devices, outside, plan, pack) {
   // outside lights (eaves, porch, sconces) have no rendered picture, so each glows as a soft circle where it is, on every view that shows the outside
   const out = (() => {
     const v3 = CONFIG.view3d, k = v3.feetPerPlanUnit || 1, cam = pack ? cameraOf(pack) : null, list = [];
-    for (const d of outside ? devices.filter(x => x.kind === 'light' && x.points?.length && roomKeyOf(x) === 'outside') : []) d.points.forEach(([x, y], i) => {
+    for (const d of outside ? devices.filter(x => x.kind === 'light' && x.points?.length && roomKeyOf(x) === 'outside') : []) {
+      if (d.points.length > 1) {                       // a string of lights (eaves, trim): one soft glowing line along its path, like the cabinet strips
+        const f = svg('filter', {id: `outblur-${d.id.replace(/\W/g, '_')}`, x: '-20%', y: '-20%', width: '140%', height: '140%'}, defs);
+        svg('feGaussianBlur', {stdDeviation: Math.max(2, (v3.stringGlowSizeFt ?? 1.8) / k * 0.35)}, f);
+        const pts = [...d.points, ...(d.closed ? [d.points[0]] : [])].map(([x, y]) => (cam ? cam.at(x, y, Math.min(d.z || 0, 8.5)) : [x, y]).join(',')).join(' ');
+        list.push({d, stops: [], line: svg('polyline', {points: pts, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-width': Math.max(3, (v3.stringGlowSizeFt ?? 1.8) / k * 0.9), filter: `url(#outblur-${d.id.replace(/\W/g, '_')})`, opacity: 0, 'pointer-events': 'none'}, added)});
+        continue;
+      }
+      d.points.forEach(([x, y], i) => {
       const at = cam ? cam.at(x, y, Math.min(d.z || 0, 8.5)) : [x, y], edge = cam ? cam.at(x + 1, y, Math.min(d.z || 0, 8.5)) : [x + 1, y];
       const r = (v3.outsideHaloSize ?? 2.5) / k * Math.max(0.2, Math.hypot(edge[0] - at[0], edge[1] - at[1])), id = `outglow-${d.id.replace(/\W/g, '_')}-${i}`;
       const g = svg('radialGradient', {id}, defs), stop = svg('stop', {offset: '0%', 'stop-color': '#ffe2b0', 'stop-opacity': 1}, g);
       svg('stop', {offset: '100%', 'stop-color': '#ffe2b0', 'stop-opacity': 0}, g);
       list.push({d, stops: [...g.children], node: svg('circle', {cx: at[0], cy: at[1], r, fill: `url(#${id})`, opacity: 0, 'pointer-events': 'none'}, added)});
-    });
+      });
+    }
     return list;
   })();
   const windows = (pack ? [] : glows.windows).map(w => ({...w, node: picture(`img/house/${w.file}`, w, added, {opacity: 0})}));
@@ -297,6 +306,7 @@ function houseLighting(root, devices, outside, plan, pack) {
       const ids = o.d.entities.filter(e => e.startsWith('light.') && !e.includes('_segment_') && snap.states[e]), lit = ids.filter(e => S(e).state === 'on');
       const level = lit.length ? (S(lit[0]).brightness ?? 255) / 255 : 0, lo = CONFIG.glowMin ?? 0.35, col = (lit[0] && colorOf(lit[0])) || '#ffe2b0';
       o.stops.forEach(t => t.setAttribute('stop-color', col));
+      if (o.line) { o.line.setAttribute('stroke', col); o.line.setAttribute('opacity', lit.length ? Math.min(1, (CONFIG.glowStrength ?? 1) * (lo + (1 - lo) * level) * (0.35 + 0.65 * (1 - day))).toFixed(3) : 0); continue; }
       o.node.setAttribute('opacity', lit.length ? Math.min(1, (CONFIG.glowStrength ?? 1) * (lo + (1 - lo) * level) * (CONFIG.view3d.outsideGroundStrength ?? 0.35) * (0.35 + 0.65 * (1 - day))).toFixed(3) : 0);
     }
   };
@@ -571,7 +581,7 @@ async function houseView(page, devices, roomId, go) {
     bar.append(button('+', () => zoomAt(step, ...middle())), button('−', () => zoomAt(1 / step, ...middle())), reset);
     holder.append(bar);
     const at = e => new DOMPoint(e.clientX, e.clientY).matrixTransform(root.getScreenCTM().inverse());
-    root.addEventListener('wheel', e => { e.preventDefault(); const p = at(e); zoomAt(Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * (CONFIG.planWheelSpeed ?? 0.0015)), p.x, p.y); }, {passive: false});
+    holder.addEventListener('wheel', e => { if (e.target.closest('.planzoom, button, input, select')) return; e.preventDefault(); const p = at(e); zoomAt(Math.exp(Math.max(-120, Math.min(120, e.deltaY)) * (CONFIG.planWheelSpeed ?? 0.0015)), p.x, p.y); }, {passive: false});       // wheel up zooms in; on the holder so a Common Area picture over the plan cannot swallow it
     root.addEventListener('dblclick', e => { if (!e.target.closest('.mark, .tag, .zone, .chip, g[class]')) apply(baseView.slice(), true); });
     root.addEventListener('pointerdown', e => {            // drag the empty picture to move it (buttons and tags keep their own drag)
       if (e.target.closest('.mark, .tag, .zone, .chip, .zonespot, [class*=spot]') || e.button) return;

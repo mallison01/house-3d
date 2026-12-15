@@ -104,7 +104,7 @@ const mediaFor = d => CONFIG.media.find(m => d.entities.some(e => m.players.incl
 function volume(id) {
   const features = S(id).supported_features;
   if (features != null && !(features & 4)) {                  // a player that cannot be set to a level (many Android TV players): step buttons only, like its own remote
-    const note = el('span', {textContent: 'Volume goes through the device (HDMI-CEC), a step at a time. Hold a button to keep going.'});
+    const note = el('span', {className: 'volnote', textContent: 'Volume goes through the device (HDMI-CEC), a step at a time. Hold a button to keep going.'});
     const send = (svc, data = {}) => Promise.resolve().then(() => haCall('media_player', svc, data, {entity_id: id})).then(() => { note.textContent = 'Sent.'; }).catch(e => { note.textContent = 'Not accepted: ' + (e?.message || e); });
     const holdable = (label, svc) => { const b = button(label, () => {}, false, 'volstep'); let t = null, n = 0; const stop = () => { clearTimeout(t); t = null; };
       const go = () => { send(svc); t = setTimeout(go, n++ ? 160 : 450); };

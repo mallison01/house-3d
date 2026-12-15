@@ -51,7 +51,8 @@ function sheet(title, ...children) {
 
 // ---------------- the small control card that opens where you tap ----------------
 let cardTail = null;                                   // extra controls the open card ends with (the 3D page puts the position controls of the button being edited here)
-const closePop = () => { pop?.box.remove(); pop = null; cardTail = null; };
+let popClosed = null;                                     // set by the 3D page: a closed card also puts away the move arrows and aim handles
+const closePop = (reopening = false) => { const was = pop; pop?.box.remove(); pop = null; cardTail = null; if (was && !reopening) popClosed?.(); };
 // drag a card or panel by its title; `saved` remembers where it was left so the next one opens there too
 function dragByHandle(handle, box, saved) {
   handle.style.cursor = 'grab'; handle.style.touchAction = 'none';
@@ -69,7 +70,7 @@ function dragByHandle(handle, box, saved) {
 }
 const popAt = {};
 function card(x, y, title, fill, centered = false) {
-  const tail = cardTail; closePop(); cardTail = tail;
+  const tail = cardTail; closePop(true); cardTail = tail;
   const body = el('div', {className: 'popbody'});
   const head = el('div', {className: 'pophead'}, el('b', {textContent: title}), button('✕', closePop, false, 'closex')), box = el('div', {className: 'pop'}, head, body);
   document.body.append(box);
@@ -135,6 +136,7 @@ function lightControls(body, light, redraw) {
 function deviceLight(d) {
   const kitchen = d.entities.some(e => CONFIG.kitchenLights.includes(e));
   const ids = kitchen ? CONFIG.kitchenLights : d.kind === 'fan' ? [lightEntityOf(d)].filter(Boolean) : d.entities.filter(e => e.startsWith('light.') && !e.includes('_segment_'));
+  if (!ids.length && d.kind !== 'fan') ids.push(...d.entities.filter(e => /^(switch|input_boolean)\./.test(e)));       // an outlet or switch added to the Lights card
   const colorId = ids.find(canColor), dimId = ids.find(canDim);
   const patch = (list, p) => send(list.map(id => ({id, patch: p})));
   return {

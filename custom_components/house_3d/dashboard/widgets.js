@@ -21,9 +21,17 @@ function summaryBar(devices) {
     if (s.code_format && (!arming || s.code_arm_required !== false)) { code = await pinPad(AL('code'), async () => null); if (!code) return; }
     put(id, {state, ...(code ? {code} : {})});
   };
+  // Add any device to a card (the same device picker as Setup > Summary), and take away the ones added; admins only
+  const cardAdd = (id, redraw, hint) => {
+    if (!viewer().admin) return null;
+    const extra = more(id), nm = x => nameOf(devices.find(d => d.id === x) || {name: x, kind: ''});
+    return el('div', {className: 'sitem'}, el('b', {textContent: 'Add to This Card'}),
+      picker({items: deviceItems(devices.filter(d => !extra.includes(d.id))), placeholder: hint, onpick: v => { if (v) { keepSummary({bringIn: {...S_().bringIn, [id]: [...extra, v]}, leaveOut: {...S_().leaveOut, [id]: left(id).filter(x => x !== v)}}); redraw(); } }}),
+      ...extra.map(x => button(`${nm(x)}  ✕`, () => { keepSummary({bringIn: {...S_().bringIn, [id]: extra.filter(y => y !== x)}}); redraw(); })));
+  };
   const keepSummary = patch => setConfig('summary', {...CONFIG.summary, ...patch});
   const watched = () => adjust('security', devices.filter(d => !isApplianceDoor(d) && ((S_().securityKinds || []).includes(d.kind) || d.entities.includes(CONFIG.garageDoor)) && !(S_().ignoreNames && new RegExp(S_().ignoreNames, 'i').test(d.name))));
-  const openOnes = () => watched().filter(d => { const id = d.entities.find(e => /^(binary_sensor|lock|cover)\./.test(e)); const s = id && S(id).state; return s === 'on' || s === 'unlocked' || s === 'open'; });
+  const openOnes = () => watched().filter(d => { const id = d.entities.find(e => /^(binary_sensor|lock|cover|sensor|switch)\./.test(e)); const s = id && S(id).state; return s === 'on' || s === 'unlocked' || s === 'open'; });
   const appliances = () => CONFIG.appliances.filter(a => !left('appliances').includes(a.name));
   const people = () => watchedPeople().filter(p => !left('people').includes(p.name));
   const running = () => appliances().filter(a => applianceState(a).kind === 'run');
@@ -43,6 +51,7 @@ function summaryBar(devices) {
         const all = lightsOf().sort((a, b) => deviceLight(b).on() - deviceLight(a).on() || lampName(a).localeCompare(lampName(b)));
         if (!all.length) body.append(el('small', {textContent: W('noneOn')}));
         tiles_(body, all.map(d => { const on = deviceLight(d).on(); return tile(d.icon || TI('lights'), lampName(d), on ? W('on') : W('off'), () => { deviceLight(d).setOn(!on); redraw(); }, on, d.icon ? on : undefined); }));
+        body.append(cardAdd('lights', redraw, 'Add a light, switch or outlet…') || '');
       }},
     {id: 'people', icon: '👥', label: 'People', value: () => `${home().length} ${W('home')}`, badge: () => 0,
       fill: body => tiles_(body, people().map(p => tile(TI('people'), p.name, isHome(p) ? W('home') : pretty(p.state || W('away')), null, isHome(p))))},
@@ -61,7 +70,7 @@ function summaryBar(devices) {
         const grid = el('div', {className: 'sectiles'}), trim = viewer().admin && securityTrim;
         const leave = d => keepSummary({leaveOut: {...S_().leaveOut, security: [...left('security'), d.id]}});           // the same list Setup > Summary > Left Out of the Count shows
         for (const d of all) {
-          const id = d.entities.find(e => /^(binary_sensor|lock|cover)\./.test(e)), open = openOnes().includes(d);
+          const id = d.entities.find(e => /^(binary_sensor|lock|cover|sensor|switch)\./.test(e)), open = openOnes().includes(d);
           grid.append(el('button', {className: 'sectile' + (open ? ' open' : '') + (trim ? ' trimming' : ''), onclick: e => trim ? (leave(d), redraw()) : deviceCard(d, e.clientX, e.clientY)},
             iconEl(d.icon || (d.kind === 'lock' ? '🔒' : d.entities.includes(CONFIG.garageDoor) ? '🚗' : '🚪'), undefined, d.icon ? open : undefined),
             el('span', {textContent: nameOf(d).replace(/ (Door )?Sensor$/i, '')}), el('b', {textContent: trim ? 'Tap to Remove  ✕' : id ? reading(id) : ''})));
@@ -69,6 +78,7 @@ function summaryBar(devices) {
         body.append(grid);
         if (viewer().admin) {
           body.append(row(button(trim ? 'Done Removing' : 'Remove Doors From This List', () => { securityTrim = !securityTrim; redraw(); }, trim)));
+          body.append(cardAdd('security', redraw, 'Add a door, window, contact or sensor…'));
           if (left('security').length) body.append(el('div', {className: 'sitem'}, el('small', {textContent: 'Removed: '}),
             ...left('security').map(x => button(`${nameOf(devices.find(d => d.id === x) || {name: x, kind: ''})}  ✕`, () => { keepSummary({leaveOut: {...S_().leaveOut, security: left('security').filter(y => y !== x)}}); redraw(); }))));
         }

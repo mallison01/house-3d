@@ -1106,3 +1106,7 @@ body.tablet .mapitem.on { background: #ffffff14 !important; }
 .screen.hasart { background-size: cover; background-position: center; }
 .screen.hasart > div { align-self: end; width: 100%; padding: 8px; background: linear-gradient(transparent, #000c); border-radius: 0 0 10px 10px; }
 .npart:empty { display: none; }
+.volume { flex-wrap: wrap; }
+.volume .volnote { width: auto; flex: 1 1 100%; text-align: left; }
+body.tablet .mappage > .people { background: #1c1c1c !important; backdrop-filter: none !important; border: 0 !important; }
+body.tablet .mappage > .people * { color-scheme: dark; }

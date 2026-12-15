@@ -86,7 +86,7 @@ function mapPage(page) {
     marks.replaceChildren(...badges, ...bubbles);
   };
   const fly = p => {
-    picked = p; center = {lat: p.lat, lon: p.lon}; zoom = Math.max(zoom, 15); draw(); people();
+    picked = p; center = {lat: p.lat, lon: p.lon}; zoom = Math.max(zoom, 16.5); draw(); people();
     if (!histOf.has(p.id) && typeof haWS === 'function') {            // the last day of the picked one: where it has been (the path) and when it came and went (the activity list)
       histOf.set(p.id, []);
       Promise.resolve().then(() => haWS({type: 'history/history_during_period', start_time: new Date(Date.now() - 24 * 36e5).toISOString(), entity_ids: [p.id], minimal_response: false, no_attributes: false, significant_changes_only: false}))
@@ -167,7 +167,7 @@ function mapPage(page) {
 
   view.append(tiles, over, marks,
     el('div', {className: 'mapbuttons'}, button('+', () => zoomBy(1)), button('−', () => zoomBy(-1)), button('Everyone', fitAll),
-      button('Home', () => { if (home) { picked = null; center = home; zoom = 17; draw(); people(); } }),
+      button('Home', () => { const h = home || (snap.zones || []).find(z => /^home$/i.test(z.name)); if (h) { picked = null; center = {lat: h.lat, lon: h.lon}; zoom = 17; draw(); people(); } else fitAll(); }),
       button("Today's Path", e => { trails = !trails; e.target.classList.toggle('on', trails); draw(); }, trails),
       button('Light Map', e => { dark = !dark; e.target.classList.toggle('on', !dark); draw(); })),
     el('small', {className: 'credit', textContent: '© OpenStreetMap contributors'}));

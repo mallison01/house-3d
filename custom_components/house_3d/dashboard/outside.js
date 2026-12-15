@@ -7,7 +7,12 @@ const TESTS = {
   fog: {light: 0.6, cloud: 1, rain: 0, fog: true}, night: {light: 0, cloud: 0, rain: 0},
 };
 
+let skyOverride = null;                                  // the Day / Night / Live Sky button: forces the light on every view (plan, common area, 3D)
 function outsideNow() {
+  const o = outsideNowLive();
+  return skyOverride === 'day' ? {...o, light: 1, elevation: Math.max(o.elevation, 30)} : skyOverride === 'night' ? {...o, light: 0, elevation: -20} : o;
+}
+function outsideNowLive() {
   const n = id => { const v = +S(id).state; return isNaN(v) ? 0 : v; };
   const sun = S('sun.sun');
   const base = {elevation: sun.elevation ?? 30, azimuth: sun.azimuth ?? 180, wind: n(CONFIG.weatherPrefix + 'wind_speed'), from: n(CONFIG.weatherPrefix + 'wind_direction')};

@@ -19,23 +19,35 @@ function saveLayout() {
   }, 300);
 }
 // change one device's position in the newest copy of the file, so nothing else is overwritten
-async function savePoint(id, index, point) {
+// Undo: every move or setting change made through savePoint / savePatch is remembered (what it was before), newest last
+const undoStack = [];
+async function undoEdit() {
+  const last = undoStack.pop(); if (!last) return note?.('Nothing to undo');
+  if (last.kind === 'point') { const d = devices_().find(x => x.id === last.id); if (d) d.points[last.index] = last.was; await savePoint(last.id, last.index, last.was, true); }
+  else { for (const [id, was] of Object.entries(last.was)) { const d = devices_().find(x => x.id === id); if (d) for (const [k, v] of Object.entries(was)) { if (v === null) delete d[k]; else d[k] = v; } } await savePatch(Object.keys(last.was), null, last.was); }
+  note?.('Undone'); changed(); V3.state?.rebuild?.();
+}
+const devices_ = () => (typeof allDevices !== 'undefined' && allDevices) || V3.state?.devices || [];
+addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'z' && editing && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { e.preventDefault(); undoEdit(); } });
+async function savePoint(id, index, point, undoing) {
   const text = await (await fetch('devices.json')).text();
   const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map(b => b.toString(16).padStart(2, '0')).join('');
   const all = JSON.parse(text);
   const device = all.find(d => d.id === id);
   if (!device) return note('That device is no longer on the plan');
+  if (!undoing) undoStack.push({kind: 'point', id, index, was: JSON.parse(JSON.stringify(device.points[index]))});
   device.points[index] = point;
   const r = await post('devices.json', JSON.stringify(all), {'X-Based-On': hash}).catch(() => null);
   note(r?.ok ? 'Saved' : 'Could not save, try again');
 }
 
 // change the same setting on several devices at once (null removes it)
-async function savePatch(ids, patch) {
+async function savePatch(ids, patch, perId) {
   const text = await (await fetch('devices.json')).text();
   const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map(b => b.toString(16).padStart(2, '0')).join('');
   const all = JSON.parse(text);
-  for (const d of all) if (ids.includes(d.id)) for (const [k, v] of Object.entries(patch)) { if (v === null) delete d[k]; else d[k] = v; }
+  if (!perId) undoStack.push({kind: 'patch', was: Object.fromEntries(all.filter(d => ids.includes(d.id)).map(d => [d.id, Object.fromEntries(Object.keys(patch).map(k => [k, d[k] === undefined ? null : JSON.parse(JSON.stringify(d[k]))]))]))});
+  for (const d of all) if (ids.includes(d.id)) for (const [k, v] of Object.entries(perId ? perId[d.id] || {} : patch)) { if (v === null) delete d[k]; else d[k] = v; }
   const r = await post('devices.json', JSON.stringify(all), {'X-Based-On': hash}).catch(() => null);
   note(r?.ok ? 'Saved' : 'Could not save, try again');
 }
@@ -230,7 +242,7 @@ function editPanel(ctx) {
       button(pretty(t), () => { outsideTest = t; ctx.skyChanged(); panel.refresh(); }, t === outsideTest)));
 
     panel.replaceChildren(
-      el('div', {className: 'sheethead'}, el('h3', {textContent: 'Edit'}), button('Done', () => { outsideTest = 'live'; ctx.skyChanged(); ctx.done(); }, true, 'big')),
+      el('div', {className: 'sheethead'}, el('h3', {textContent: 'Edit'}), button('Undo', () => undoEdit()), button('Done', () => { outsideTest = 'live'; ctx.skyChanged(); ctx.done(); }, true, 'big')),
       el('p', {textContent: 'Drag any button, tag or room marker to move it. Tap a room marker to rename it or combine it with another.'}),
       status,
       fold('side', `Side Column${where ? ': ' + where : ''}`, ...side),
@@ -285,6 +297,7 @@ const nameOf = d => layout.names?.[d.id] || d.name;
 
 function editDevice(d, x, y, nearby, all, redrawPlan) {
   card(x, y, nameOf(d), (body, redraw) => {
+    let shiftBlock = null;
     const done = () => { saveLayout(); redraw(); redrawPlan(); };
     const name = el('input', {value: nameOf(d), maxLength: 40});
     name.onchange = () => { layout.names[d.id] = name.value.trim() || d.name; done(); };
@@ -293,7 +306,7 @@ function editDevice(d, x, y, nearby, all, redrawPlan) {
     {
       const step = CONFIG.view3d.planShiftStep ?? 10, off = d.planOffset || [0, 0];
       const shift = (dx, dy) => async () => { const o = [off[0] + dx * step, off[1] + dy * step]; d.planOffset = o[0] || o[1] ? o : undefined; await savePatch([d.id], {planOffset: d.planOffset || null}); done(); };
-      body.append(el('div', {className: 'v3aim'}, el('h5', {textContent: `Shift on Simple Plan: ${off[0]}, ${off[1]}`}), el('div', {className: 'nudge'}, button('Left', shift(-1, 0)), button('Up', shift(0, -1)), button('Right', shift(1, 0)), button('Down', shift(0, 1)), button('Reset', shift(-off[0] / step, -off[1] / step)))));
+      shiftBlock = (el('details', {className: 'v3aim shiftfold'}, el('summary', {textContent: `Shift on Simple Plan: ${off[0]}, ${off[1]}`}), el('div', {className: 'nudge'}, button('Left', shift(-1, 0)), button('Up', shift(0, -1)), button('Right', shift(1, 0)), button('Down', shift(0, 1)), button('Reset', shift(-off[0] / step, -off[1] / step)))));
     }
     // a camera has the same menu here as in 3D Edit: type, aim, mounting and the three sizes
     if (d.kind === 'camera' && typeof v3CamControls === 'function') body.append(v3CamControls({id: `D:${d.id}:0`, save: (p, z) => { d.points[0] = p; savePoint(d.id, 0, p); if (z != null) { d.z = z; savePatch([d.id], {z}); } }}, () => { redraw(); redrawPlan(); }) || '');
@@ -325,5 +338,6 @@ function editDevice(d, x, y, nearby, all, redrawPlan) {
       pick('Fan Is Controlled By', 'fanEntity', ['fan', 'switch'], d.entities.find(e => e.startsWith('fan.')));
       pick('Light on This Fan', 'lightEntity', ['light', 'switch'], d.entities.find(e => e.startsWith('light.') && !e.includes('_segment_')));
     }
+    if (shiftBlock) body.append(shiftBlock);               // the plan-only shift is last and folded, so it is never hit by accident
   });
 }

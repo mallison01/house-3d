@@ -397,10 +397,11 @@ async function tablet(devices) {
   const sun = el('button', {className: 'big'});
   const daylight = () => {
     sun.textContent = skyMode === 'day' ? '☀️ Day' : skyMode === 'night' ? '🌙 Night' : '🌤️ Live Sky';
-    day = skyMode === 'day' ? 1 : skyMode === 'night' ? 0 : outsideNow().light;
+    skyOverride = skyMode === 'auto' ? null : skyMode;
+    day = outsideNow().light;
     kick();
   };
-  sun.onclick = () => { skyMode = {auto: 'day', day: 'night', night: 'auto'}[skyMode]; daylight(); };
+  sun.onclick = () => { skyMode = {auto: 'day', day: 'night', night: 'auto'}[skyMode]; daylight(); redrawQuiet(); V3.state?.refresh?.(); };
   daylight();
   setInterval(() => { daylight(); redrawQuiet(); }, 60000);
   const outdoors = el('span', {className: 'outsidenow'});

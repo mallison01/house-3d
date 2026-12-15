@@ -92,7 +92,7 @@ function v3AimHandle(st) {
   node.style.setProperty('--dot', '1.3');
   add(node, roomAtPlan('house', pt), at, null);
   node.addEventListener('pointerdown', e => {
-    e.preventDefault(); e.stopPropagation(); let moved = false;
+    if (e.button) return; e.preventDefault(); e.stopPropagation(); let moved = false;
     const move = ev => {
       const r = st.canvas.getBoundingClientRect(), nx = (ev.clientX - r.left) / r.width * 2 - 1, ny = -((ev.clientY - r.top) / r.height) * 2 + 1;
       let target = null, surface = occ.pointAt(nx, ny, 0);
@@ -115,7 +115,7 @@ function v3AimHandle(st) {
   grip.style.setProperty('--dot', '1.3');
   add(grip, roomAtPlan('house', pt), gat, null);
   grip.addEventListener('pointerdown', e => {
-    e.preventDefault(); e.stopPropagation(); let moved = false;
+    if (e.button) return; e.preventDefault(); e.stopPropagation(); let moved = false;
     const move = ev => {
       const r = st.canvas.getBoundingClientRect(), hit = new THREE.Vector3();
       raycaster.setFromCamera(new THREE.Vector2((ev.clientX - r.left) / r.width * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), st.camera);
@@ -148,6 +148,7 @@ function v3Gizmo(st, item) {
   const along = (r, p0, a) => { const b = a.dot(r.direction), w = p0.clone().sub(r.origin), den = 1 - b * b; return den < 1e-4 ? null : (b * r.direction.dot(w) - a.dot(w)) / den; };
   const hover = e => { if (!e.buttons) cvs.style.cursor = ray.intersectObjects(picks, false).length || (aim(e), ray.intersectObjects(picks, false).length) ? 'grab' : ''; };
   const down = e => {
+    if (e.button) return;
     aim(e); const hit = ray.intersectObjects(picks, false)[0]; if (!hit) return;
     e.preventDefault(); e.stopImmediatePropagation();
     const a = hit.object.userData.axis.clone(), p0 = item.at.clone(), t0 = along(aim(e), p0, a); if (t0 == null) return;
