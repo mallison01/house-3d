@@ -383,10 +383,15 @@ function props3dEditor(redraw) {
 // a camera placed inside a wall: the point on the wall's outermost face, found by going out through every layer (framing, siding, trim) that sits within a few inches of the last; null when it is not inside anything
 function v3Unbury(st, THREE, p) {
   const targets = []; (st.model.getObjectByName('HOUSE') || st.model).traverse(m => { if (m.isMesh && ![].concat(m.material).some(x => x.transparent || x.opacity < 0.95)) targets.push(m); });
-  const ray = new THREE.Raycaster(); let best = null; ray.far = 3;
-  for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)); ray.set(p, dir); const h = ray.intersectObjects(targets, false)[0]; if (h && (!best || h.distance < best.h.distance)) best = {h, dir, back: h.face.normal.clone().transformDirection(h.object.matrixWorld).dot(dir) > 0.1}; }
-  if (!best || !best.back) return null;
-  ray.set(p, best.dir); const hits = ray.intersectObjects(targets, false); let last = hits[0];
-  for (const h of hits.slice(1)) { if (h.distance - last.distance > (CONFIG.view3d.cameraLayerFt ?? 0.3)) break; last = h; }
-  return last.point.clone().addScaledVector(best.dir, 0.04);
+  const ray = new THREE.Raycaster(), k = CONFIG.view3d.feetPerPlanUnit, gap = CONFIG.view3d.cameraLayerFt ?? 0.3; let best = null; ray.far = 3;
+  for (let i = 0; i < 16; i++) {                       // every way out of the wall; the best is the nearest one that comes out where there is no room (outdoors)
+    const dir = new THREE.Vector3(Math.cos(i * Math.PI / 8), 0, Math.sin(i * Math.PI / 8)); ray.set(p, dir);
+    const hits = ray.intersectObjects(targets, false), first = hits[0]; if (!first || first.face.normal.clone().transformDirection(first.object.matrixWorld).dot(dir) <= 0.1) continue;
+    let last = first; for (const h of hits.slice(1)) { if (h.distance - last.distance > gap) break; last = h; }
+    const out = last.point.clone().addScaledVector(dir, 0.04);
+    const px = out.x / k, py = out.z / k;
+    if ([...CONFIG.rooms.filter(r => r.rects).flatMap(r => r.rects), ...(CONFIG.commonRects || [])].some(([a, b, c, d]) => px > a && px < c && py > b && py < d)) continue;      // that way out leads into a room
+    if (!best || last.distance < best.d) best = {d: last.distance, out};
+  }
+  return best && best.out;
 }
