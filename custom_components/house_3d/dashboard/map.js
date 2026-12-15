@@ -23,8 +23,9 @@ function mapPage(page) {
   const list = el('div', {className: 'panel people'});
   const known = watchedPeople().filter(p => p.lat != null);
   const home = (snap.zones || []).find(z => z.home);
+  const isTracker = p => (snap.trackers || []).includes(p);
   const trailOf = new Map(), histOf = new Map();                        // the day's path and the state changes of the person or device that is picked
-  let center = home || known[0] || {lat: 0, lon: 0}, zoom = 12, dark = true, trails = true, picked = null, tab = 'people';
+  let center = home || known[0] || {lat: 0, lon: 0}, zoom = 12, dark = true, trails = false, picked = null, tab = 'people';
 
   const draw = () => {
     const w = view.clientWidth, h = view.clientHeight;
@@ -52,15 +53,20 @@ function mapPage(page) {
       drawing += `<circle class="zone" fill="${color}" fill-opacity=".2" stroke="${color}" cx="${x}" cy="${y}" r="${r}"/>`;
     });
     const colorOf = (p, track) => track ? haColor(snap.people.length + Math.max(0, (snap.trackers || []).indexOf(p))) : haColor(snap.people.findIndex(q => q.id === p.id));
+    // today's path: only while the button is on, and only for the person or device that is picked
+    if (trails && picked) {
+      const path = trailOf.get(picked.id) || picked.trail;
+      if (path?.length > 1) drawing += `<polyline class="trail" stroke="${colorOf(picked, isTracker(picked))}" points="${path.map(t => at({lat: t[0], lon: t[1]}).join(',')).join(' ')}"/>`;
+    }
     known.forEach(p => {
       const color = colorOf(p, false);
-      if (trails && (trailOf.get(p.id) || p.trail)?.length > 1) drawing += `<polyline class="trail" stroke="${color}" points="${(trailOf.get(p.id) || p.trail).map(t => at({lat: t[0], lon: t[1]}).join(',')).join(' ')}"/>`;
       if (p.accuracy) { const [x, y] = at(p); drawing += `<circle class="acc" fill="${color}" fill-opacity=".2" stroke="${color}" cx="${x}" cy="${y}" r="${pixels(p.accuracy, p.lat)}"/>`; }
     });
     over.innerHTML = drawing;
     const badges = (snap.zones || []).map((zone, zi) => {
       const [x, y] = at(zone), b = el('span', {className: 'zoneicon' + (zone.home ? ' home' : ''), title: zone.name}, iconEl(zone.icon || (zone.home ? 'mdi:home' : 'mdi:map-marker')));
       Object.assign(b.style, {left: x + 'px', top: y + 'px', background: haColor(zi)});
+      b.onclick = e => { e.stopPropagation(); tab = 'zones'; flyZone(zone); };            // the same as picking the zone in the side list
       return b;
     });
     // like Home Assistant: each person is a rounded square picture, and ones that are close together share one dark bubble that opens up as you zoom in
@@ -86,6 +92,7 @@ function mapPage(page) {
     marks.replaceChildren(...badges, ...bubbles);
   };
   const fly = p => {
+    tab = isTracker(p) ? 'devices' : 'people';
     picked = p; center = {lat: p.lat, lon: p.lon}; zoom = Math.max(zoom, 16.5); draw(); people();
     if (!histOf.has(p.id) && typeof haWS === 'function') {            // the last day of the picked one: where it has been (the path) and when it came and went (the activity list)
       histOf.set(p.id, []);
@@ -116,12 +123,17 @@ function mapPage(page) {
   };
 
   const fingers = new Map();
-  view.onpointerdown = e => { if (e.button > 1) return; if (e.button === 1) e.preventDefault(); if (e.button === 1 || !e.target.closest('button')) { view.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); } };
+  // a press only starts a drag once it moves a little, so tapping an icon on the map is a real click (capturing the pointer at once would steal it)
+  view.onpointerdown = e => { if (e.button > 1) return; if (e.button === 1) e.preventDefault(); if (e.button === 1 || !e.target.closest('button')) fingers.set(e.pointerId, [e.clientX, e.clientY, e.clientX, e.clientY, false]); };
   view.onpointermove = e => {
     const from = fingers.get(e.pointerId);
     if (!from) return;
+    if (!from[4]) {
+      if (Math.hypot(e.clientX - from[2], e.clientY - from[3]) < 5) return;
+      from[4] = true; try { view.setPointerCapture(e.pointerId); } catch (x) {}
+    }
     const other = [...fingers].find(([id]) => id !== e.pointerId)?.[1];
-    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    fingers.set(e.pointerId, [e.clientX, e.clientY, from[2], from[3], true]);
     const r = view.getBoundingClientRect();
     if (other) {                                       // pinch
       const before = Math.hypot(from[0] - other[0], from[1] - other[1]), after = Math.hypot(e.clientX - other[0], e.clientY - other[1]);

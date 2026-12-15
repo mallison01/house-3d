@@ -966,7 +966,7 @@ body.tablet:not(.phone):not(.sidehidden)[data-view=rooms] .v3edit { right: 366px
 .v3d .v3bar .v3rooms { flex: 0 1 auto; }
 .v3d .v3bar .v3tools { margin-left: auto; flex: 0 0 auto; flex-wrap: nowrap; }
 
-.map .zoneicon { position: absolute; transform: translate(-50%, -50%); width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #1b2638e6; border: 1.5px solid #4dabf7; color: #cfe6ff; pointer-events: none; }
+.map .zoneicon { position: absolute; transform: translate(-50%, -50%); width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #1b2638e6; border: 1.5px solid #4dabf7; color: #cfe6ff; pointer-events: auto; cursor: pointer; }
 .map .zoneicon.home { border-color: #3fae6b; color: #bff0d3; }
 .map .zoneicon .ic svg { width: 16px; height: 16px; fill: currentColor; display: block; }
 .plan .alerttag { fill: #fff; font-size: 13px; font-weight: 600; text-anchor: middle; paint-order: stroke; stroke: #0b0e14; stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
@@ -1115,3 +1115,11 @@ body.editing .spot.camghost { background: transparent; color: transparent; borde
 .spot.camghost > * { visibility: hidden; }
 .editfold { border: 1px solid #ffffff1f; border-radius: 10px; padding: 4px 8px; margin: 6px 0; }
 .editfold > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+
+/* the side list: the old "people" button look must not leak into the new list rows, tabs and back button */
+.people .mapitem { flex-direction: row; align-items: center; width: 100%; margin: 0; border-left: 0; }
+.people .mapitem span { font-size: inherit; opacity: 1; }
+.people .mapitem small { font-size: 12px; opacity: .8; }
+.people .maptabs button { flex: 1; width: auto; margin: 0; border-left: 0; flex-direction: row; align-items: center; justify-content: center; }
+.people .mapback { width: 36px; min-width: 36px; flex: none; margin: 0; padding: 4px; border-left: 0; align-items: center; justify-content: center; }
+.people .maplist > button { width: 100%; margin: 4px 0; border-left: 0; align-items: center; }

@@ -237,7 +237,7 @@ function v3FloorLight(st, THREE, devices, night) {
     for (const [x, y] of d.points) (byRoom[roomKeyOf(d)] ||= []).push({x: x * k, z: y * k, s: bright, color});
     // a light below the ceiling (a cabinet strip, a lamp) also glows where it is, since the floor is too far to show it
     const outdoors = roomKeyOf(d) === 'outside';
-    if (outdoors && st.view !== 'outside') { /* outside lights only glow on the Outside view */ }
+    if (outdoors && st.view && st.view !== 'outside') { /* a room's own view shows no outside lights; the Outside view and the whole house (which is what you get after turning the picture) do */ }
     else if (outdoors) {                                              // an outside light glows where it is and lights the ground under it; a string of lights (eaves, trim) glows all along its path, like the cabinet strips
       const path = d.points.length > 1 ? [...d.points, ...(d.closed ? [d.points[0]] : [])] : d.points, spacing = cfg.stringSpacingFt ?? 1.5, pts = [];
       for (let n = 0; n < path.length; n++) {
@@ -248,8 +248,8 @@ function v3FloorLight(st, THREE, devices, night) {
       }
       const many = pts.length > d.points.length;
       pts.forEach(([x, y], i) => {
-        halos.push({key: d.id + 'o' + i, x: x * k, y: d.z ?? 8, z: y * k, s: bright * (many ? 0.8 : 1), color, size: many ? (cfg.stringGlowSizeFt ?? 1.8) : (cfg.outsideHaloSize ?? 2.5)});
-        if (!many || i % 2 === 0) halos.push({key: d.id + 'o' + i + 'g', x: x * k, y: 0.15, z: y * k, s: bright * (cfg.outsideGroundStrength ?? 0.35), color, size: (many ? (cfg.stringGlowSizeFt ?? 1.8) : (cfg.outsideHaloSize ?? 2.5)) * 1.6});
+        halos.push({key: d.id + 'o' + i, out: true, x: x * k, y: d.z ?? 8, z: y * k, s: bright * (many ? 0.8 : 1), color, size: many ? (cfg.stringGlowSizeFt ?? 1.8) : (cfg.outsideHaloSize ?? 2.5)});
+        if (!many || i % 2 === 0) halos.push({key: d.id + 'o' + i + 'g', out: true, x: x * k, y: 0.15, z: y * k, s: bright * (cfg.outsideGroundStrength ?? 0.35), color, size: (many ? (cfg.stringGlowSizeFt ?? 1.8) : (cfg.outsideHaloSize ?? 2.5)) * 1.6});
       });
     }
     else if ((d.z ?? 8) <= (cfg.haloMaxHeight ?? 6)) d.points.forEach(([x, y], i) => halos.push({key: d.id + i, x: x * k, y: d.z ?? 4, z: y * k, s: bright, color}));
@@ -268,7 +268,7 @@ function v3FloorLight(st, THREE, devices, night) {
       sprite.renderOrder = 3; st.scene.add(sprite); st.halos.set(h.key, sprite);
     }
     sprite.position.set(h.x, h.y, h.z); sprite.scale.set(h.size ?? size, h.size ?? size, 1);
-    sprite.material.color.copy(h.color); sprite.material.opacity = Math.min(1, (cfg.haloStrength ?? 0.8) * h.s * (0.35 + 0.65 * night)); sprite.visible = true;
+    sprite.material.color.copy(h.color); sprite.material.opacity = Math.min(1, (cfg.haloStrength ?? 0.8) * h.s * (h.out ? (cfg.outsideDayGlow ?? 0.7) + (1 - (cfg.outsideDayGlow ?? 0.7)) * night : 0.35 + 0.65 * night)); sprite.visible = true;
   }
   for (const [key, sprite] of st.halos) if (!seen.has(key)) sprite.visible = false;
   for (const f of st.floors) {
@@ -472,6 +472,7 @@ function view3dEditor(redraw) {
     num('Outside Light Glow Size (feet)', 'outsideHaloSize', 1, 30, 'How wide the glow around an outside light (eaves, porch, sconce) is. The glow on the ground is larger.', 3),
     num('String Light Glow Size (feet)', 'stringGlowSizeFt', 0.5, 10, 'How wide the glow of each bulb along a string of outside lights is.', 3),
     num('String Light Spacing (feet)', 'stringSpacingFt', 0.5, 6, 'Distance between the glow points along a string of outside lights.', 3),
+    num('Outside Glow By Day', 'outsideDayGlow', 0, 1, 'How much of its night brightness an outside light glow keeps in the daytime (1 is the same all day).', 3),
     num('Outside Ground Glow', 'outsideGroundStrength', 0, 2, 'How bright the glow on the ground under an outside light is, compared with the light itself.', 3),
     num('Brightest Floor Glow', 'floorGlowMax', 0.1, 3, 'Where several lights overlap (the kitchen cans) their glow adds up; it eases off toward this ceiling instead of blowing out to white. Raise Light Strength to brighten a dim room like the dining room.'),
     num('Light Strength', 'lightStrength', 0, 5, 'How strongly lit lights brighten the floor.'),
