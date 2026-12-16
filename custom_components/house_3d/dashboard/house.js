@@ -2,7 +2,7 @@
 // Everything is in plan units (x east, y south), the same as devices.json.
 
 
-const ICONS = {smoker: '🍖', light: '💡', fan: '🌀', cover: '🪟', camera: '📷', climate: '🌡️', plug: '🔌', purifier: '🍃', speaker: '🔊', tv: '📺',
+const ICONS = {smoker: '🍖', light: '💡', fan: '🌀', cover: '🪟', camera: '📷', climate: 'mdi:thermostat', plug: '🔌', purifier: '🍃', speaker: '🔊', tv: '📺',
   door: '🚪', motion: '🚶', leak: '💧', sensor: '📈', lock: '🔒', vacuum: '🤖'};
 const inRects = (p, rects, pad = 8) => rects.some(([x0, y0, x1, y1]) => p[0] >= x0 - pad && p[0] <= x1 + pad && p[1] >= y0 - pad && p[1] <= y1 + pad);
 const inHouse = p => p[0] >= 168 && p[0] <= 1216 && p[1] >= 226 && p[1] <= 1093;
