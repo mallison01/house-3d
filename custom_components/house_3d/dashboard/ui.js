@@ -77,16 +77,22 @@ function card(x, y, title, fill, centered = false) {
   dragByHandle(head, box, popAt);
   const redraw = () => { body.replaceChildren(); fill(body, redraw); const more = cardTail?.(); if (more) body.append(more); place(); };
   const place = () => {
-    if (popAt.left != null) { box.style.left = Math.max(8, Math.min(popAt.left, innerWidth - box.offsetWidth - 8)) + 'px'; box.style.top = Math.max(8, Math.min(popAt.top, innerHeight - box.offsetHeight - 8)) + 'px'; return; }       // dragged before: open where it was left
-    if (centered) { box.style.left = Math.max(8, (innerWidth - box.offsetWidth) / 2) + 'px'; box.style.top = Math.max(8, (innerHeight - box.offsetHeight) / 2) + 'px'; return; }
-    box.style.left = Math.max(8, Math.min(x - box.offsetWidth / 2, innerWidth - box.offsetWidth - 8)) + 'px';
-    box.style.top = Math.max(8, Math.min(y + 24, innerHeight - box.offsetHeight - 8)) + 'px';
+    const w = box.offsetWidth, h = box.offsetHeight;
+    let left, top;
+    if (popAt.left != null) { left = Math.max(8, Math.min(popAt.left, innerWidth - w - 8)); top = Math.max(8, Math.min(popAt.top, innerHeight - h - 8)); }       // dragged before: open where it was left
+    else if (centered) { left = Math.max(8, (innerWidth - w) / 2); top = Math.max(8, (innerHeight - h) / 2); }
+    else { left = Math.max(8, Math.min(x - w / 2, innerWidth - w - 8)); top = Math.max(8, Math.min(y + 24, innerHeight - h - 8)); }
+    const spot = cardAvoid?.(), m = cardAvoidMargin;                  // never sit on the button being edited or on its move arrows
+    if (spot && spot[0] > left - m && spot[0] < left + w + m && spot[1] > top - m && spot[1] < top + h + m) left = spot[0] < innerWidth / 2 ? innerWidth - w - 8 : 8;
+    box.style.left = left + 'px'; box.style.top = top + 'px';
   };
   pop = {box, redraw};
   redraw();
 }
 // composedPath: a control that redraws the card removes the button that was pressed
-addEventListener('pointerdown', e => { if (pop && !e.composedPath().includes(pop.box)) closePop(); touching = !!pop && e.composedPath().includes(pop.box); }, true);
+let cardAvoid = null, cardAvoidMargin = 90;                  // set by the 3D page: the screen spot of the button being edited, which a card must stay clear of
+let popKeep = null;                                        // set by the 3D page: true while a press is on a move arrow, which must not close the card
+addEventListener('pointerdown', e => { if (pop && !e.composedPath().includes(pop.box) && !popKeep?.(e)) closePop(); touching = !!pop && e.composedPath().includes(pop.box); }, true);
 for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { if (!touching) return; touching = false; if (popStale) setTimeout(() => { popStale = false; pop?.redraw(); }, 60); }, true);
 
 // a button that needs a second tap, for things that should not happen by accident

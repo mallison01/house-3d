@@ -129,7 +129,7 @@ function v3AimHandle(st) {
 }
 // Edit mode: the selected button gets three arrows like a CAD move tool (red East-West, green Up-Down, blue North-South). Drag an arrow to slide it along just that line
 function v3Gizmo(st, item) {
-  st.gizmoOff?.(); st.gizmoOff = null; st.preRender = null;
+  st.gizmoOff?.(); st.gizmoOff = null; st.preRender = null; st.gizmoHit = st.gizmoDown = null;
   const lib = V3.lib; if (!editing || !item?.drag || !lib || !st.scene) return;
   const T = lib.THREE, k = CONFIG.view3d.feetPerPlanUnit, root = new T.Group(), picks = [], ray = new T.Raycaster(), cvs = st.canvas;
   root.renderOrder = 1000; st.scene.add(root);
@@ -167,8 +167,13 @@ function v3Gizmo(st, item) {
     };
     addEventListener('pointermove', move); addEventListener('pointerup', up, {once: true});
   };
-  cvs.addEventListener('pointerdown', down, true); cvs.addEventListener('pointermove', hover);
-  st.gizmoOff = () => { root.removeFromParent(); cvs.removeEventListener('pointerdown', down, true); cvs.removeEventListener('pointermove', hover); cvs.style.cursor = ''; st.preRender = null; st.want = true; };
+  // a press on empty picture (not a drag of the camera) puts the arrows away, like clicking off a selection anywhere else
+  let from = null;
+  const press = e => { from = e.button ? null : [e.clientX, e.clientY]; };
+  const release = e => { const f = from; from = null; if (f && Math.hypot(e.clientX - f[0], e.clientY - f[1]) < 6) { st.selId = ''; closePop(); st.drawPanel?.(null); v3AimHandle(st); } };
+  st.gizmoHit = e => { aim(e); return ray.intersectObjects(picks, false).length > 0; }; st.gizmoDown = down;
+  cvs.addEventListener('pointerdown', down, true); cvs.addEventListener('pointerdown', press); cvs.addEventListener('pointerup', release); cvs.addEventListener('pointermove', hover);
+  st.gizmoOff = () => { root.removeFromParent(); cvs.removeEventListener('pointerdown', down, true); cvs.removeEventListener('pointerdown', press); cvs.removeEventListener('pointerup', release); cvs.removeEventListener('pointermove', hover); cvs.style.cursor = ''; st.preRender = null; st.gizmoHit = st.gizmoDown = null; st.want = true; };
 }
 // the nearest wall (or, for a ceiling dome, the ceiling) to a camera: where its back plate should sit and which way it then faces
 function v3MountSpot(st, d, index) {

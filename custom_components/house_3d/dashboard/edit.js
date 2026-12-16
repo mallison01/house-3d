@@ -295,6 +295,9 @@ const membersOf = d => layout.groups?.[d.id] || [];
 const grouped = () => new Set(Object.values(layout.groups || {}).flat());
 const nameOf = d => layout.names?.[d.id] || d.name;
 
+const cardFolds = {};                                       // which folds of the edit card are open; the card redraws on every state change and must not snap them back
+const foldOpen = (key, fallback) => cardFolds[key] ?? fallback;
+const foldWatch = (details, key) => { details.ontoggle = () => { cardFolds[key] = details.open; }; return details; };
 function editDevice(d, x, y, nearby, all, redrawPlan) {
   card(x, y, nameOf(d), (body, redraw) => {
     let shiftBlock = null;
@@ -306,10 +309,10 @@ function editDevice(d, x, y, nearby, all, redrawPlan) {
     {
       const step = CONFIG.view3d.planShiftStep ?? 10, off = d.planOffset || [0, 0];
       const shift = (dx, dy) => async () => { const o = [off[0] + dx * step, off[1] + dy * step]; d.planOffset = o[0] || o[1] ? o : undefined; await savePatch([d.id], {planOffset: d.planOffset || null}); done(); };
-      shiftBlock = (el('details', {className: 'v3aim shiftfold'}, el('summary', {textContent: `Shift on Simple Plan: ${off[0]}, ${off[1]}`}), el('div', {className: 'nudge'}, button('Left', shift(-1, 0)), button('Up', shift(0, -1)), button('Right', shift(1, 0)), button('Down', shift(0, 1)), button('Reset', shift(-off[0] / step, -off[1] / step)))));
+      shiftBlock = foldWatch(el('details', {className: 'v3aim shiftfold', open: foldOpen('shift', false)}, el('summary', {textContent: `Shift on Simple Plan: ${off[0]}, ${off[1]}`}), el('div', {className: 'nudge'}, button('Left', shift(-1, 0)), button('Up', shift(0, -1)), button('Right', shift(1, 0)), button('Down', shift(0, 1)), button('Reset', shift(-off[0] / step, -off[1] / step)))), 'shift');
     }
     // a camera has the same menu here as in 3D Edit: type, aim, mounting and the three sizes
-    const foldBox = (title, open, ...nodes) => el('details', {className: 'editfold', open}, el('summary', {textContent: title}), ...nodes.filter(Boolean));
+    const foldBox = (title, open, ...nodes) => foldWatch(el('details', {className: 'editfold', open: foldOpen(title, open)}, el('summary', {textContent: title}), ...nodes.filter(Boolean)), title);
     if (d.kind === 'camera' && typeof v3CamControls === 'function') body.append(foldBox('Camera', true, v3CamControls({id: `D:${d.id}:0`, save: (p, z) => { d.points[0] = p; savePoint(d.id, 0, p); if (z != null) { d.z = z; savePatch([d.id], {z}); } }}, () => { redraw(); redrawPlan(); })));
     const combine = [];
     const members = membersOf(d).map(id => all.find(o => o.id === id)).filter(Boolean);

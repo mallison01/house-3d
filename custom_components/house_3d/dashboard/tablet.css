@@ -1123,3 +1123,10 @@ body.editing .spot.camghost { background: transparent; color: transparent; borde
 .people .maptabs button { flex: 1; width: auto; margin: 0; border-left: 0; flex-direction: row; align-items: center; justify-content: center; }
 .people .mapback { width: 36px; min-width: 36px; flex: none; margin: 0; padding: 4px; border-left: 0; align-items: center; justify-content: center; }
 .people .maplist > button { width: 100%; margin: 4px 0; border-left: 0; align-items: center; }
+
+/* the 3D position controls inside an edit card (300px wide): one column, full-width box, readable height */
+.pop .sfield { grid-template-columns: minmax(0, 1fr); }
+.pop .sfield > * { min-width: 0; max-width: 100%; }
+.pop .sfield input[type=number], .pop .sfield input[type=text] { width: 100%; min-height: 40px; }
+.pop .schoice { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.pop .v3aim .nudge { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }

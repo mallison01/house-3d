@@ -171,7 +171,7 @@ function v3Bar(bar, st, THREE) {
 // st.group holds what is drawn in the model (ceiling fans, light on the floors); st.layer holds the real buttons (the same ones as on the plan):
 // device dots, light buttons, tap areas, shades. Positions are plan units: model position = (x, height, y) / 20.7.
 function v3Lights(st, THREE, devices, wrap) {
-  const cfg = CONFIG.view3d, k = cfg.feetPerPlanUnit;
+  const cfg = new Proxy({}, {get: (_, key) => CONFIG.view3d[key]}), k = CONFIG.view3d.feetPerPlanUnit;
   st.group?.removeFromParent();
   const group = st.group = new THREE.Group();
   st.scene.add(group);
@@ -280,7 +280,7 @@ function v3FloorLight(st, THREE, devices, night) {
 
 // the buttons over the model: same ones, same taps and holds, same editing as the plan
 function v3Items(st, THREE, devices, wrap) {
-  const cfg = CONFIG.view3d, k = cfg.feetPerPlanUnit, cam = cameraOf(info);
+  const cfg = new Proxy({}, {get: (_, key) => CONFIG.view3d[key]}), k = CONFIG.view3d.feetPerPlanUnit, cam = cameraOf(info);       // live: a setting changed in the edit card (Snap to Surfaces, Nudge Step) takes effect at once, not after a rebuild
   st.layer?.remove();
   const layer = st.layer = el('div', {className: 'v3pins'});
   wrap.append(layer);
@@ -306,7 +306,7 @@ function v3Items(st, THREE, devices, wrap) {
   };
   st.positionControls = () => {
     const it = st.items.find(i => i.drag?.id === st.selId);
-    return editing && it ? el('div', {className: 'v3aim v3pos'}, el('h5', {textContent: 'Position in 3D'}), ...positionBody(it, () => {})) : null;
+    return editing && it ? el('div', {className: 'v3aim v3pos'}, el('h5', {textContent: 'Position in 3D'}), ...positionBody(it, () => pop?.redraw())) : null;
   };
   const drawPanel = st.drawPanel = item => {
     if (!panel.isConnected) wrap.append(panel);
@@ -329,6 +329,7 @@ function v3Items(st, THREE, devices, wrap) {
     if (!drag) return item;
     node.addEventListener('pointerdown', e => {                               // editing: drag to move (snapping to what is under the pointer), tap to edit (the plan's own behavior)
       if (!editing || e.button) return;                                     // only the main button moves or edits; right and middle buttons belong to the camera
+      if (st.gizmoHit?.(e)) return void st.gizmoDown(e);                   // a move arrow drawn over this button wins: it was grabbed, not the button
       e.preventDefault(); e.stopPropagation();
       const from = [e.clientX, e.clientY]; let moved = false;
       const spot = m => {
@@ -549,6 +550,12 @@ function roomAtPlan(key, p) {
   return best;
 }
 
+cardAvoid = () => {
+  const st = V3.state, it = editing && st?.selId && st.items.find(i => i.drag?.id === st.selId);
+  if (!it || it.node.style.display === 'none') return null;
+  const r = it.node.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2];
+};
+popKeep = e => !!V3.state?.gizmoHit?.(e);
 popClosed = () => { const st = V3.state; if (!st) return; st.selId = null; st.gizmoOff?.(); st.gizmoOff = null; st.aimOff?.(); st.aimOff = null; st.drawPanel?.(null); st.want = true; };
 
 // Tap areas drawn on a 3D surface (a garage door, a window shade, the printer): each is a flat patch made of the corners that were clicked.
