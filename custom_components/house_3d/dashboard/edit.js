@@ -282,7 +282,7 @@ function editPanel(ctx) {
         ...(tileItems ? [el('b', {textContent: 'Devices in This Room'}), arrangeList(tileItems(), orderOf(tileKey), v => { setOrder(tileKey, v); ctx.tabsChanged(); panel.refresh(); })] : [])),
       fold('sky', 'Try the Weather', tries, el('small', {textContent: 'Only a preview. It goes back to your station when you press Done.'})),
       fold('users', 'Users and PINs', usersPanel()),
-      fold('devices', 'Devices', el('a', {href: 'place.html', target: '_blank', textContent: 'Add or remove devices on the house ↗'}),
+      fold('devices', 'Devices', button('Open Device Placement', () => openPlacement()),
         el('small', {textContent: 'Moving a light does not move its glow: that is part of the render.'})));
     panel.scrollTop = top;
   };
@@ -346,4 +346,18 @@ function editDevice(d, x, y, nearby, all, redrawPlan) {
     body.append(foldBox('Combine With Another Device', members.length > 0, ...combine));
     if (shiftBlock) body.append(shiftBlock);               // the plan-only shift is last and folded, so it is never hit by accident
   });
+}
+
+// Edit > Devices > Open Device Placement: the placement page (place.html) full screen inside the app. It reads and saves the device list through this page's own
+// fetch, which is what reaches Home Assistant, so it works the same here as in a browser tab on the file server.
+async function openPlacement() {
+  closePop();
+  const html = await (await fetch('place.html', {cache: 'no-store'})).text().catch(() => null);
+  if (!html) return note?.('The placement page could not be loaded');
+  const base = new URL('.', location.href).href;
+  const frame = el('iframe', {className: 'placeframe'});
+  frame.srcdoc = html.replace('<head>', `<head><base href="${base}"><script>window.fetch = (...a) => parent.fetch(...a);</script>`);
+  const done = button('Done', () => { box.remove(); location.reload(); });
+  const box = el('div', {className: 'placeover'}, el('div', {className: 'placebar'}, el('b', {textContent: 'Device Placement'}), done), frame);
+  document.body.append(box);
 }

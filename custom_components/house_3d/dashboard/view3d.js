@@ -426,6 +426,8 @@ function v3Items(st, THREE, devices, wrap) {
   const eye = new THREE.Vector3();
   st.place = () => {
     if (!editing && st.showHidden) { st.showHidden = false; st.onHidden?.(); }
+    if (editing && !st.wasEditing && cfg.showHiddenOnEdit !== false) { st.showHidden = true; st.onHidden?.(); }       // opening Edit shows the hidden fixtures at once; the button still hides them
+    st.wasEditing = !!editing;
     st.hiddenButton && (st.hiddenButton.hidden = !editing); st.undoButton && (st.undoButton.hidden = !editing); st.tapAreaButton && (st.tapAreaButton.hidden = !editing); st.cornersButton && (st.cornersButton.hidden = !editing);
     const w = st.canvas.clientWidth, h = st.canvas.clientHeight, v = new THREE.Vector3(), view = st.view ?? '', solid = cfg.hideBehind !== false && occ.update();
     for (const it of st.items) {
@@ -486,6 +488,7 @@ function view3dEditor(redraw) {
     field('Devices Shown', choice([[true, 'Only This Room'], [false, 'Everywhere']], cfg().onlyRoom === true, v => set('onlyRoom', v)), 'Everywhere shows every button that can be seen. Only This Room limits a room view to that room\'s buttons.'),
     field('Snap to Surfaces', choice([[false, 'Off'], [true, 'On']], cfg().snap !== false, v => set('snap', v)), 'While you drag a button in Edit, it sticks to the wall, floor, ceiling or fixture under your finger and remembers that height.'),
     num('Distance From Surface', 'snapOffsetFt', 0, 3, 'Feet a snapped button floats in front of the surface so it can be tapped.'),
+    field('Show Hidden Fixtures When Editing', choice([[false, 'Off'], [true, 'On']], cfg().showHiddenOnEdit !== false, v => set('showHiddenOnEdit', v)), 'On: opening Edit shows every hidden light fixture in 3D right away. Off: use the Show Hidden Fixtures button.'),
     num('Nudge Step', 'nudgeFt', 0.05, 10, 'Feet each arrow in the position panel moves a button.'),
     field('Views Also Set the Roof', choice([[false, 'No'], [true, 'Yes']], cfg().viewsSetRoof !== false, v => set('viewsSetRoof', v)), 'Yes: a room view turns the roof off so you can see in, and the whole house view turns it on. No: a view button only moves the camera.'),
     field('Primary View', choice(v3Spots(), cfg().primaryView || '', v => set('primaryView', v)), 'The view the page backs out to when the map has been moved by hand. The whole house by default.'),

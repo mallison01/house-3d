@@ -1130,3 +1130,8 @@ body.editing .spot.camghost { background: transparent; color: transparent; borde
 .pop .sfield input[type=number], .pop .sfield input[type=text] { width: 100%; min-height: 40px; }
 .pop .schoice { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
 .pop .v3aim .nudge { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+
+/* Edit > Devices > Open Device Placement */
+.placeover { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; background: #14171c; }
+.placebar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; background: #1a1e25; border-bottom: 1px solid #2b303a; }
+.placeframe { flex: 1; width: 100%; border: 0; }

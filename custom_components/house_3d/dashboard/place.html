@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Place Devices</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; background: #14171c; color: #e8eaf0; font: 14px system-ui, sans-serif; }
+  aside { width: 320px; flex: none; display: flex; flex-direction: column; border-right: 1px solid #2b303a; background: #1a1e25; }
+  header { padding: 12px; border-bottom: 1px solid #2b303a; }
+  h1 { font-size: 17px; margin: 0 0 8px; }
+  input, select, button { font: inherit; color: inherit; background: #262b34; border: 1px solid #3a414e; border-radius: 6px; padding: 6px 9px; }
+  button { cursor: pointer; }
+  button.on { background: #3566d6; border-color: #5b87ee; }
+  header input, header select { width: 100%; margin-bottom: 6px; }
+  #list { overflow: auto; flex: 1; padding-bottom: 30px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #8c95a8; margin: 12px 12px 4px; }
+  .item { display: flex; gap: 8px; align-items: center; padding: 5px 12px; cursor: grab; user-select: none; }
+  .item:hover { background: #252a33; }
+  .item.sel { background: #2c3d63; }
+  .item span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .item i { font-style: normal; color: #6fd38a; }
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  nav { display: flex; gap: 6px; padding: 8px 12px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid #2b303a; }
+  #status { margin-left: auto; color: #8c95a8; }
+  #scroll { flex: 1; overflow: auto; }
+  #plan { position: relative; margin: 0 auto; }
+  #plan img { width: 100%; display: block; user-select: none; -webkit-user-drag: none; }
+  .pin { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: #fffd; color: #111;
+         display: flex; align-items: center; justify-content: center; font-size: 14px; box-shadow: 0 1px 5px #000a; cursor: move; touch-action: none; }
+  .pin.sel { outline: 3px solid #3d8bff; z-index: 3; }
+  .tag { position: absolute; padding: 1px 5px; border-radius: 4px; background: #000c; color: #fff; font-size: 11px;
+         white-space: nowrap; pointer-events: none; z-index: 2; }
+  #lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #lines * { fill: none; stroke: #7fd4ff; stroke-width: 2px; vector-effect: non-scaling-stroke; stroke-dasharray: 7 4; }
+  #lines .sel { stroke: #3d8bff; stroke-width: 4px; }
+  .pin.corner { width: 12px; height: 12px; margin: -6px 0 0 -6px; background: #7fd4ff; }
+  #info { display: none; gap: 10px; align-items: center; flex-wrap: wrap; padding: 8px 12px; border-top: 1px solid #2b303a; background: #1a1e25; }
+  #info b { font-size: 15px; }
+  #info code { color: #8c95a8; }
+  #z { width: 70px; }
+</style>
+</head>
+<body>
+<aside>
+  <header>
+    <h1>Place Devices</h1>
+    <input id="find" type="search" placeholder="Search devices">
+    <select id="kind"></select>
+    <div id="count"></div>
+  </header>
+  <div id="list"></div>
+</aside>
+<main>
+  <nav>
+    <button data-view="plan_house" class="on">House</button>
+    <button data-view="plan_property">Property</button>
+    <button id="out" title="Zoom out">−</button>
+    <button id="in" title="Zoom in">+</button>
+    <button id="labels" title="Show device names on the plan">Labels</button>
+    <button id="download">Download Copy</button>
+    <b title="Top of the plan is north. The back of the house, on the right, is east.">↑ North</b>
+    <span id="status">Drag a device onto the plan, or select it and click the plan.</span>
+  </nav>
+  <div id="scroll"><div id="plan"><img id="img" alt="Floor plan"><svg id="lines" preserveAspectRatio="none"></svg></div></div>
+  <div id="info">
+    <b id="iname"></b><code id="iid"></code><span id="parts"></span>
+    <label>Height (ft) <input id="z" type="number" step="0.5" min="0" max="12"></label>
+    <button id="more">Add Another Fixture</button>
+    <label id="sizebox" hidden>Fan Size <select id="size"><option value="">Standard</option><option value="38">Medium</option><option value="30">Small</option><option value="22">Extra Small</option><option value="12">Tiny</option></select></label>
+    <label id="roombox">Room <select id="room"><option value="">Automatic</option></select></label>
+    <small id="area"></small>
+    <label id="fanbox" hidden>Fan Controls <select id="fanmode"><option value="">From Home Assistant</option><option value="onoff">On and Off Only</option><option value="speeds">Speeds</option></select></label>
+    <label id="iconbox" hidden>Icon on the Map <select id="fanicon"><option value="">Follow the Edit Setting</option><option value="show">Show Icon</option><option value="hide">Animation Only</option></select></label>
+    <label id="fanentbox" hidden>Fan Is Controlled By <select id="fanent"></select></label>
+    <label id="lightbox" hidden>Light on This Fan <select id="lightent"></select></label>
+    <label id="typebox">Device Type <select id="kindset"></select></label>
+    <label id="showbox">On the Map <select id="show"><option value="">Automatic</option><option value="true">Always Show</option><option value="false">Hide</option></select></label>
+    <button id="shape" title="Draw this device as a strip that runs through its points">Strip Light</button>
+    <button id="one">Remove This Fixture</button>
+    <button id="all">Remove From Plan</button>
+  </div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+let areas = {}, states = {};
+fetch('snapshot.json').then(r => r.json()).then(j => { areas = j.areas || {}; states = j.states || {}; }).catch(() => {});
+const KINDS = {light:['💡','Lights'], fan:['🌀','Fans'], cover:['🪟','Shades and Doors'], camera:['📷','Cameras'], climate:['🌡️','Thermostats'],
+  plug:['🔌','Plugs and Outlets'], purifier:['🍃','Air Purifiers'], speaker:['🔊','Speakers and Displays'], tv:['📺','TVs'],
+  door:['🚪','Door Sensors'], motion:['🚶','Motion Sensors'], leak:['💧','Leak and Smoke'], sensor:['📈','Other Sensors'], lock:['🔒','Locks'], vacuum:['🧹','Vacuums']};
+const kind = d => d.kind;
+const fanLight = d => d.kind === 'fan' && !!lightEntityOf(d);
+const lightEntityOf = d => (d.lightEntity !== 'none' && d.lightEntity) || d.entities.find(e => e.startsWith('light.') && !e.includes('_segment_')) || null;
+const fanEntityOf = d => d.fanEntity === 'none' ? null : d.fanEntity || d.entities.find(e => e.startsWith('fan.')) || null;
+// the entities a fan or its light can be pointed at, from the Home Assistant snapshot
+function entityOptions(select, domains, own, current) {
+  const ids = Object.keys(states).filter(id => domains.includes(id.split('.')[0]) && !id.includes('_segment_')).sort((a, b) => ((states[a].friendly_name || a)).localeCompare(states[b].friendly_name || b));
+  const name = id => id ? `${states[id]?.friendly_name || id} (${id})` : 'Nothing';
+  select.innerHTML = '';
+  select.append(new Option('Automatic: ' + name(own), ''), ...(select.id === 'lightent' ? [] : [new Option('None', 'none')]), ...ids.map(id => new Option(name(id), id)));
+  select.value = current || '';
+}
+// opened inside the app (Edit > Devices > Open Device Placement): the rooms and the filter-fan rule come from the app itself
+const inApp = window.parent !== window;
+const filterFan = d => { try { return inApp && parent.eval('filterFan')(d); } catch { return false; } };
+{ let rooms = []; try { rooms = inApp ? parent.eval('CONFIG').rooms.filter(r => r.rects).map(r => [r.id, r.name]) : []; } catch {}
+  $('#room').append(...[['common', 'Common Area'], ...rooms, ['outside', 'Outside']].map(([v, n]) => new Option(n, v))); }
+const icon = d => fanLight(d) ? '💡🌀' : filterFan(d) ? '💨' : (KINDS[kind(d)] || ['•'])[0];
+const isKind = (d, k) => !k || kind(d) === k || (k === 'light' && fanLight(d)) || (k === 'fan' && filterFan(d));
+let labels = localStorage.getItem('labels') !== 'off';
+let devices = [], metas = {}, view = 'plan_house', zoom = 1, sel = null, selPoint = 0, saving = Promise.resolve();
+
+let version = '';
+const hash = async text => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map(b => b.toString(16).padStart(2, '0')).join('');
+async function load() {
+  const text = await (await fetch('devices.json')).text();
+  devices = JSON.parse(text);
+  version = await hash(text);
+  for (const v of ['plan_house', 'plan_property']) metas[v] = await (await fetch(`img/${v}.json`)).json();
+  $('#kind').innerHTML = '<option value="">All types</option>' + Object.entries(KINDS).map(([k, v]) => `<option value="${k}">${v[1]}</option>`).join('');
+  $('#kind').value = '';
+  show(view);
+}
+function show(v) {
+  view = v;
+  $('#img').src = `img/${v}.png`;
+  document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  size(); draw();
+}
+function size() {
+  const box = $('#scroll'), m = metas[view];
+  const fit = Math.min(box.clientWidth, box.clientHeight * m.res[0] / m.res[1]);
+  $('#plan').style.width = fit * zoom + 'px';
+  $('#plan').style.aspectRatio = m.res[0] + ' / ' + m.res[1];
+}
+const toPic = ([x, y]) => { const m = metas[view]; return [(x - m.x0) / m.w, (y - m.y0) / m.h]; };
+function fromEvent(e) {
+  const r = $('#plan').getBoundingClientRect(), m = metas[view];
+  return [Math.round(m.x0 + (e.clientX - r.left) / r.width * m.w), Math.round(m.y0 + (e.clientY - r.top) / r.height * m.h)];
+}
+function draw() {
+  const q = $('#find').value.toLowerCase(), k = $('#kind').value;
+  const shown = devices.filter(d => isKind(d, k) && (d.name + ' ' + d.area + ' ' + d.entities.join(' ')).toLowerCase().includes(q));
+  const list = $('#list'), top = list.scrollTop;
+  list.textContent = '';
+  let area = null;
+  for (const d of [...shown].sort((a, b) => a.area.localeCompare(b.area) || a.name.localeCompare(b.name))) {
+    if (d.area !== area) { area = d.area; list.append(Object.assign(document.createElement('h2'), {textContent: area})); }
+    const row = document.createElement('div');
+    row.className = 'item' + (d === sel ? ' sel' : '');
+    row.draggable = true;
+    row.title = d.id;
+    row.append(icon(d), Object.assign(document.createElement('span'), {textContent: d.name}));
+    if (d.points.length) row.append(Object.assign(document.createElement('i'), {textContent: d.points.length > 1 ? '✓ ' + d.points.length : '✓'}));
+    row.onclick = () => select(d, 0);
+    row.ondragstart = e => e.dataTransfer.setData('text/plain', d.id);
+    list.append(row);
+  }
+  list.scrollTop = top;
+  $('#count').textContent = `${devices.filter(d => d.points.length).length} of ${devices.length} devices on the plan`;
+
+  document.querySelectorAll('.pin, .tag').forEach(p => p.remove());
+  for (const d of devices) {
+    if (d !== sel && !shown.includes(d)) continue;
+    d.points.forEach((point, i) => {
+      const [u, v] = toPic(point);
+      if (u < 0 || u > 1 || v < 0 || v > 1) return;
+      const pin = document.createElement('div');
+      pin.className = 'pin' + (d === sel && i === selPoint ? ' sel' : '');
+      pin.style.left = u * 100 + '%';
+      pin.style.top = v * 100 + '%';
+      pin.textContent = icon(d);
+      if (fanLight(d)) pin.style.fontSize = '10px';
+      if (d.line && i > 0) { pin.className += ' corner'; pin.textContent = ''; }
+      pin.title = d.name;
+      pin.onpointerdown = e => grab(e, d, i, pin);
+      $('#plan').append(pin);
+    });
+  }
+  lines(shown);
+  $('#labels').classList.toggle('on', labels);
+  tag(shown);
+  $('#info').style.display = sel ? 'flex' : 'none';
+  if (sel) {
+    $('#iname').textContent = sel.name;
+    $('#iid').textContent = sel.id;
+    $('#parts').textContent = sel.entities.length > 1 ? `includes ${sel.entities.length} entities` : '';
+    $('#parts').title = sel.entities.join('\n');
+    $('#shape').classList.toggle('on', !!sel.line);
+    $('#more').textContent = sel.line ? 'Add Corner' : 'Add Another Fixture';
+    $('#z').value = sel.z;
+    $('#show').value = sel.show == null ? '' : String(sel.show);
+    $('#room').value = sel.room || '';
+    const area = sel.entities.map(e => areas[e]).find(Boolean);
+    $('#area').textContent = area ? 'Home Assistant area: ' + area : '';
+    $('#fanbox').hidden = $('#iconbox').hidden = sel.kind !== 'fan';
+    $('#fanentbox').hidden = $('#lightbox').hidden = sel.kind !== 'fan';
+    if (sel.kind === 'fan') {
+      entityOptions($('#fanent'), ['fan', 'switch'], sel.entities.find(e => e.startsWith('fan.')), sel.fanEntity);
+      entityOptions($('#lightent'), ['light', 'switch'], sel.entities.find(e => e.startsWith('light.') && !e.includes('_segment_')), sel.lightEntity);
+    }
+    $('#kindset').innerHTML = Object.entries(KINDS).map(([k, v]) => `<option value="${k}">${v[1]}</option>`).join('');
+    $('#kindset').value = sel.kind;
+    $('#fanicon').value = sel.fanIcon || '';
+    $('#fanmode').value = sel.fanMode || '';
+    $('#sizebox').hidden = sel.kind !== 'fan';
+    $('#size').value = sel.size && [...$('#size').options].some(o => o.value == sel.size) ? sel.size : '';
+    $('#more').disabled = $('#one').disabled = $('#all').disabled = !sel.points.length;
+  }
+}
+function lines(shown) {
+  const svg = $('#lines'), m = metas[view];
+  svg.setAttribute('viewBox', `${m.x0} ${m.y0} ${m.w} ${m.h}`);
+  svg.innerHTML = '';
+  for (const d of devices) {
+    if (!d.line || d.points.length < 2 || (d !== sel && !shown.includes(d))) continue;
+    const path = document.createElementNS('http://www.w3.org/2000/svg', d.closed ? 'polygon' : 'polyline');
+    path.setAttribute('points', d.points.map(p => p.join(',')).join(' '));
+    if (d === sel) path.classList.add('sel');
+    svg.append(path);
+  }
+}
+// One name per device, put on whichever side of its marker does not cover another name or marker.
+function tag(shown) {
+  if (!labels) return;
+  const plan = $('#plan'), W = plan.clientWidth, H = plan.clientHeight;
+  const taken = [...document.querySelectorAll('.pin')].map(p => [p.offsetLeft - 13, p.offsetTop - 13, 26, 26]);
+  const overlap = ([x, y, w, h]) => taken.reduce((sum, [a, b, c, d]) =>
+    sum + Math.max(0, Math.min(x + w, a + c) - Math.max(x, a)) * Math.max(0, Math.min(y + h, b + d) - Math.max(y, b)), 0);
+  for (const d of devices) {
+    if (!d.points.length || (d !== sel && !shown.includes(d))) continue;
+    const [u, v] = toPic(d.points[0]);
+    if (u < 0 || u > 1 || v < 0 || v > 1) continue;
+    const el = Object.assign(document.createElement('div'), {className: 'tag', textContent: d.name});
+    plan.append(el);
+    const x = u * W, y = v * H, w = el.offsetWidth, h = el.offsetHeight;
+    const spots = [];
+    for (const k of [0, 1, 2]) {
+      spots.push([x - w / 2, y + 14 + k * h], [x - w / 2, y - 14 - h - k * h], [x + 15, y - h / 2 + k * h], [x - 15 - w, y - h / 2 + k * h]);
+    }
+    const inside = spots.map(([a, b]) => [Math.min(Math.max(a, 0), W - w), Math.min(Math.max(b, 0), H - h), w, h]);
+    const best = inside.reduce((p, q) => overlap(q) < overlap(p) ? q : p);
+    el.style.left = best[0] + 'px';
+    el.style.top = best[1] + 'px';
+    taken.push(best);
+  }
+}
+function select(d, i) { sel = d; selPoint = i; draw(); }
+function grab(e, d, i, pin) {
+  e.preventDefault(); e.stopPropagation();
+  sel = d; selPoint = i;
+  pin.setPointerCapture(e.pointerId);
+  let moved = false;
+  const start = [e.clientX, e.clientY];
+  pin.onpointermove = ev => {
+    if (!moved && Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) < 3) return;
+    moved = true;
+    d.points[i] = fromEvent(ev);
+    const [u, v] = toPic(d.points[i]);
+    pin.style.left = u * 100 + '%'; pin.style.top = v * 100 + '%';
+    if (d.line) lines([d]);
+  };
+  pin.onpointerup = () => { pin.onpointermove = pin.onpointerup = null; draw(); if (moved) save(); };
+}
+function place(d, point) {
+  if (d.points.length) d.points[Math.min(selPoint, d.points.length - 1)] = point;
+  else { d.points.push(point); selPoint = 0; }
+  sel = d; draw(); save();
+}
+function save() {
+  const body = JSON.stringify(devices);
+  $('#status').textContent = 'Saving…';
+  saving = saving.then(async () => {
+    try {
+      const r = await fetch('devices.json', {method: 'POST', body, headers: {'X-Based-On': version}});
+      if (r.status === 409) { alert('The device list changed since this page was opened. The page will reload; then make that change again.'); location.reload(); return; }
+      if (!r.ok) throw new Error(r.status);
+      version = r.headers.get('X-Version');
+      $('#status').textContent = 'Saved';
+    } catch { $('#status').textContent = 'Could not save. Use Download Copy.'; }
+  });
+}
+$('#plan').addEventListener('click', e => {
+  if (e.target.classList.contains('pin') || !sel) return;
+  if (!sel.points.length) place(sel, fromEvent(e)); else { sel = null; draw(); }
+});
+$('#plan').addEventListener('dragover', e => e.preventDefault());
+$('#plan').addEventListener('drop', e => {
+  e.preventDefault();
+  const d = devices.find(x => x.id === e.dataTransfer.getData('text/plain'));
+  if (d) { if (sel !== d) selPoint = 0; place(d, fromEvent(e)); }
+});
+$('#find').oninput = $('#kind').onchange = draw;
+$('#z').onchange = () => { const z = parseFloat($('#z').value); if (z >= 0 && z <= 12) { sel.z = z; save(); } };
+$('#size').onchange = () => { if ($('#size').value) sel.size = +$('#size').value; else delete sel.size; save(); };
+$('#show').onchange = () => { if ($('#show').value === '') delete sel.show; else sel.show = $('#show').value === 'true'; save(); };
+$('#room').onchange = () => { if ($('#room').value) sel.room = $('#room').value; else delete sel.room; save(); };
+$('#fanicon').onchange = () => { if ($('#fanicon').value) sel.fanIcon = $('#fanicon').value; else delete sel.fanIcon; save(); };
+$('#fanent').onchange = () => { if ($('#fanent').value) sel.fanEntity = $('#fanent').value; else delete sel.fanEntity; draw(); save(); };
+$('#lightent').onchange = () => { if ($('#lightent').value) sel.lightEntity = $('#lightent').value; else delete sel.lightEntity; draw(); save(); };
+$('#kindset').onchange = () => { sel.kind = $('#kindset').value; draw(); save(); };
+$('#fanmode').onchange = () => { if ($('#fanmode').value) sel.fanMode = $('#fanmode').value; else delete sel.fanMode; save(); };
+$('#more').onclick = () => { const [x, y] = sel.points[selPoint] || sel.points[0]; sel.points.push([x + 30, y + 30]); selPoint = sel.points.length - 1; draw(); save(); };
+$('#shape').onclick = () => { sel.line = !sel.line; draw(); save(); };
+$('#one').onclick = () => { sel.points.splice(selPoint, 1); selPoint = 0; draw(); save(); };
+$('#all').onclick = () => { sel.points = []; draw(); save(); };
+$('#in').onclick = () => { zoom = Math.min(4, zoom * 1.35); size(); draw(); };
+$('#out').onclick = () => { zoom = Math.max(1, zoom / 1.35); size(); draw(); };
+$('#labels').onclick = () => { labels = !labels; localStorage.setItem('labels', labels ? 'on' : 'off'); draw(); };
+$('#download').onclick = () => {
+  const a = Object.assign(document.createElement('a'), {href: URL.createObjectURL(new Blob([JSON.stringify(devices, null, 1)])), download: 'devices.json'});
+  a.click(); URL.revokeObjectURL(a.href);
+};
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { zoom = 1; show(b.dataset.view); });
+addEventListener('resize', () => { size(); draw(); });
+addEventListener('keydown', e => { if (e.key === 'Delete' && sel && sel.points.length && e.target.tagName !== 'INPUT') $('#one').click(); });
+load();
+</script>
+</body>
+</html>
