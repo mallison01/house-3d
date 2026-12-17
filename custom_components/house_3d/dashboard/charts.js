@@ -6,6 +6,13 @@ const num = v => Math.abs(v) >= 100 ? Math.round(v).toLocaleString('en-US') : +v
 const timeLabel = (t, span) => new Date(t).toLocaleString('en-US', span > 90 * 864e5 ? {month: 'short', year: '2-digit'} : span > 8 * 864e5 ? {month: 'numeric', day: 'numeric'} : span > 2 * 864e5 ? {weekday: 'short'} : {hour: 'numeric'});
 const pointLabel = (t, span) => new Date(t).toLocaleString('en-US', span > 8 * 864e5 ? {month: 'short', day: 'numeric', year: 'numeric'} : {weekday: 'short', hour: 'numeric', minute: '2-digit'});
 
+// a chart is drawn at the width it really has (1 pixel of drawing = 1 pixel of screen), so its text and lines keep their size on a phone, a tablet or an ultra wide screen
+function fitWidth(body, set, repaint) {
+  if (typeof ResizeObserver === 'undefined') return;
+  let last = 0;
+  new ResizeObserver(() => { const w = Math.round(body.clientWidth); if (w >= 200 && Math.abs(w - last) > 2) { last = w; set(w); repaint(); } }).observe(body);
+}
+
 function niceTicks(lo, hi) {
   if (hi === lo) hi = lo + 1;
   const raw = (hi - lo) / 4, mag = 10 ** Math.floor(Math.log10(raw));
@@ -45,15 +52,18 @@ function lineChart(title, every, unit = '', options = {}) {
   const t0 = from ?? Math.min(...times), t1 = to ?? Math.max(...times, t0 + 1);
   const ticks = niceTicks(Math.min(...values, ...(series.some(s => s.fill) ? [0] : [])), Math.max(...values)), lo = ticks[0], hi = ticks.at(-1);
   const body = el('div', {className: 'plot'});
-  const W = width, H = height, L = 40, R = 8, T = 8, B = 20;
+  let W = width; const H = height, L = 40, R = 8, T = 8, B = 20;
   const x = t => L + (t - t0) / (t1 - t0) * (W - L - R), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  const paint = () => {
   let html = ticks.map(v => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${L - 5}" y="${y(v) + 4}" text-anchor="end">${num(v)}</text>`).join('');
   const steps = from != null ? 6 : 4;
   for (let i = 0; i <= steps; i++) { const t = t0 + (t1 - t0) * i / steps; html += `<text class="axis" x="${x(t)}" y="${H - 5}" text-anchor="${i === 0 ? 'start' : i === steps ? 'end' : 'middle'}">${timeLabel(t, t1 - t0)}</text>`; }
   html += series.filter(s => s.fill).map(s => `<polygon fill="${s.color}" opacity=".35" points="${x(s.points[0][0])},${y(0)} ${s.points.map(p => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ')} ${x(s.points.at(-1)[0])},${y(0)}"/>`).join('');
   html += series.map(s => `<polyline fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" points="${s.points.map(p => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ')}"/>`).join('');
   html += `<line class="cross" y1="${T}" y2="${H - B}" visibility="hidden"/>`;
-  body.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${html}</svg>`;
+  body.querySelector('svg')?.remove(); body.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 ${W} ${H}">${html}</svg>`);
+  };
+  paint(); fitWidth(body, w => W = w, paint);
   const tip = el('div', {className: 'tip', hidden: true});
   body.append(tip);
   const valueAt = (points, t) => { let last = null; for (const p of points) { if (p[0] > t) break; last = p[1]; } return last; };
@@ -85,8 +95,11 @@ function barChart(title, labels, series, unit = '', {height = 190, width = 600, 
   const down = labels.map((_, i) => series.filter(s => s.down).reduce((a, s) => a + (s.values[i] || 0), 0));
   const tallest = Math.max(0.1, ...up, ...(line ? line.values.map(v => v || 0) : [])), deepest = Math.max(0, ...down);
   const ticks = niceTicks(deepest > tallest / 50 ? -deepest : 0, tallest);      // a trace of export does not earn half the chart
-  const lo = ticks[0], hi = ticks.at(-1), W = width, H = height, L = 40, R = 8, T = 8, B = 20;
-  const y = v => T + (hi - v) / (hi - lo) * (H - T - B), step = (W - L - R) / labels.length, thick = Math.max(2, Math.min(28, step - 3));
+  const lo = ticks[0], hi = ticks.at(-1), H = height, L = 40, R = 8, T = 8, B = 20;
+  let W = width, step = 0, thick = 0;
+  const y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  const paint = () => {
+  step = (W - L - R) / labels.length; thick = Math.max(2, Math.min(28, step - 3));
   let html = ticks.map(v => `<line class="grid${v === 0 ? ' zero' : ''}" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${L - 5}" y="${y(v) + 4}" text-anchor="end">${num(Math.abs(v))}</text>`).join('');
   const every = Math.ceil(labels.length / 8);
   labels.forEach((label, i) => {
@@ -103,8 +116,10 @@ function barChart(title, labels, series, unit = '', {height = 190, width = 600, 
     html += `<rect class="hit" data-i="${i}" x="${L + step * i}" y="${T}" width="${step}" height="${H - T - B}" fill="transparent"/>`;
   });
   if (line) html += `<polyline pointer-events="none" fill="none" stroke="${line.color}" stroke-width="2" stroke-dasharray="5 4" points="${line.values.map((v, i) => v == null ? '' : `${L + step * (i + 0.5)},${y(v)}`).join(' ')}"/>`;
+  body.querySelector('svg')?.remove(); body.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 ${W} ${H}">${html}</svg>`);
+  };
   const body = el('div', {className: 'plot'});
-  body.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${html}</svg>`;
+  paint(); fitWidth(body, w => W = w, paint);
   const tip = el('div', {className: 'tip', hidden: true});
   body.append(tip);
   const shown = line ? [...series, line] : series;
