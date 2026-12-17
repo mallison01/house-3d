@@ -67,7 +67,7 @@ const DEFAULTS = {
   doors: [],     // doors that report open/closed: sensor, wall axis, position, opening, hinge end, swing side
   model: {planHouse: '', houseNight: '', planProperty: '', house3d: '', lights: {}},     // uploaded picture file names; empty = the built-in picture (Setup > Your House Model)
   weatherPrefix: '',          // the weather station's sensors all start with this; the weather pages add the reading name
-  mediaApps: {Shield: [['Netflix', 'com.netflix.ninja'], ['YouTube', 'com.google.android.youtube.tv'], ['Plex', 'com.plexapp.android'], ['Emby', 'tv.emby.embyatv'], ['Prime Video', 'com.amazon.amazonvideo.livingroom'], ['Disney+', 'com.disney.disneyplus'], ['Hulu', 'com.hulu.livingroomplus'], ['Max', 'com.wbd.stream'], ['Spotify', 'com.spotify.tv.android'], ['Kodi', 'org.xbmc.kodi']]},       // apps a device that gives no input list can still open: name and package name (Setup > Media)
+  mediaApps: {},       // apps a device that gives no input list can still open: name and package name (Setup > Media)
   media: [],
   shadeGroups: [],     // an 'All' group is added automatically
   kitchenLights: [],   // lights listed here act as one 'Kitchen Lights' control; empty = every light, the cabinet strip included, is its own
