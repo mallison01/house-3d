@@ -108,7 +108,7 @@ function screenArt(m) {
 }
 
 function mediaPage(page) {
-  let find = '';
+  let find = '', loading = false;
   const draw = () => {
     const m = CONFIG.media.find(x => x.name === mediaPick) || CONFIG.media[0], id = player(m), s = S(id), on = isOn(id);
     const strip = el('div', {className: 'devices'}, ...CONFIG.media.map(d => el('button', {className: d === m ? 'sel' : '', onclick: () => { pickMedia(d.name); find = ''; draw(); }},
@@ -138,7 +138,7 @@ function mediaPage(page) {
     const entries = list.length ? list.map(v => [v, v]) : launch.map(([name, pkg]) => [name, pkg]);
     const fill = () => apps.replaceChildren(...entries.filter(([v]) => v.toLowerCase().includes(find.toLowerCase())).slice(0, 60).map(([v, run]) => {
       const name = v.split(' ···')[0], [, icon, color] = appLook(name);
-      const b = el('button', {className: list.length && v === s.source ? 'sel' : '', title: name, onclick: () => { put(id, list.length ? {source: run, state: 'on'} : {play_app: run, state: 'on'}); draw(); }},
+      const b = el('button', {className: list.length && v === s.source ? 'sel' : '', title: name, onclick: () => { if (!list.length && m.adb) { adbRun(m.adb, adbLaunchCommand(run)); sent.textContent = 'Opening ' + name; } else put(id, list.length ? {source: run, state: 'on'} : {play_app: run, state: 'on'}); draw(); }},
         el('i', {textContent: icon}), el('span', {textContent: name}));
       b.style.setProperty('--c', color);
       return b;
@@ -146,8 +146,17 @@ function mediaPage(page) {
     fill();
     const search = el('input', {placeholder: `Search ${entries.length} inputs and apps`, value: find});
     search.oninput = () => { find = search.value; fill(); };
-    const right = box('applist', el('h3', {textContent: 'Inputs and Apps'}), entries.length > 12 ? search : null,
-      entries.length ? apps : el('p', {textContent: 'This device does not offer a list. Use the remote, or add apps for it in Setup > Media.'}));
+    const load = m.adb ? button(loading ? 'Reading Installed Apps…' : '⟳ Load Installed Apps', async () => {
+      loading = true; draw();
+      try {
+        const found = adbPackages(await adbRun(m.adb, 'pm list packages -3')), old = new Map((CONFIG.mediaApps?.[m.name] || []).map(([n, p]) => [p, n]));       // names already chosen stay
+        if (found.length) setConfig('mediaApps', {...(CONFIG.mediaApps || {}), [m.name]: found.map(p => [old.get(p) || adbAppName(p), p]).sort((a, b) => a[0].localeCompare(b[0]))});
+        else sent.textContent = 'The box gave no list. Is Network debugging on, and is the entity right?';
+      } catch (e) { sent.textContent = 'Could not read the apps: ' + (e.message || e); }
+      loading = false; draw();
+    }) : null;
+    const right = box('applist', el('h3', {textContent: 'Inputs and Apps'}), load, entries.length > 12 ? search : null,
+      entries.length ? apps : el('p', {textContent: 'This device does not offer a list. Use the remote, or in Setup > Media give it an Android Debug Bridge entity and load its apps.'}));
     page.replaceChildren(el('div', {className: 'mediapage'}, strip, el('div', {className: 'mediamain'}, left, middle, right)));
   };
   draw();

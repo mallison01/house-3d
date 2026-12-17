@@ -152,6 +152,25 @@ function playingSource(id) {
 }
 const APP_NAMES = {'com.mb.android': 'Emby', 'com.plexapp.android': 'Plex', 'com.google.android.youtube.tv': 'YouTube', 'com.netflix.ninja': 'Netflix', 'com.amazon.amazonvideo.livingroom': 'Prime Video', 'com.disney.disneyplus': 'Disney+', 'com.hulu.livingroomplus': 'Hulu', 'com.spotify.tv.android': 'Spotify'};
 const appName = s => APP_NAMES[s.app_id] || APP_NAMES[s.app_name] || s.app_name || '';
+
+// ---- Android Debug Bridge: the box's real list of installed apps, and opening one ----
+// m.adb is the entity of Home Assistant's Android Debug Bridge integration for the same box (Setup > Media). Its adb_command service runs a command on the box
+// and leaves the answer in the entity's adb_response attribute.
+const adbRun = async (entity, command) => {
+  if (!HA) return MOCK_ADB(command);
+  const before = S(entity).adb_response;
+  await haCall('androidtv', 'adb_command', {command}, {entity_id: entity});
+  for (let i = 0; i < 24; i++) {                       // the answer arrives with the next state change of the entity
+    await new Promise(r => setTimeout(r, 250));
+    const now = S(entity).adb_response;
+    if (now != null && (now !== before || i > 8)) return String(now);
+  }
+  return String(S(entity).adb_response ?? '');
+};
+const MOCK_ADB = command => /list packages/.test(command) ? ['com.netflix.ninja', 'com.plexapp.android', 'tv.emby.embyatv', 'com.google.android.youtube.tv', 'org.xbmc.kodi', 'com.example.mysterytv', 'com.nvidia.ota.helper'].map(p => 'package:' + p).join('\n') : '';
+const adbPackages = out => [...new Set(String(out).split(/\r?\n/).map(l => l.trim().replace(/^package:/, '')).filter(p => /^[a-z][\w]*(\.[\w]+)+$/i.test(p)))].sort();
+const adbAppName = pkg => APP_NAMES[pkg] || (({'tv.emby.embyatv': 'Emby', 'org.xbmc.kodi': 'Kodi', 'com.wbd.stream': 'Max', 'com.nvidia.tegrazone3': 'GeForce NOW'})[pkg]) || pkg.split('.').filter(x => !/^(com|org|net|tv|android|app|apps|ninja|tvapp|androidtv|livingroom)$/i.test(x)).pop()?.replace(/^./, c => c.toUpperCase()) || pkg;
+const adbLaunchCommand = pkg => `monkey -p ${pkg} -c android.intent.category.LEANBACK_LAUNCHER 1 | grep -q 'Events injected: 1' || monkey -p ${pkg} -c android.intent.category.LAUNCHER 1`;
 function nowPlaying(id, screenHasArt) {
   const base = S(id), src = playingSource(id), s = src === id ? base : {...base, ...S(src)}, on = isOn(id), title = s.media_title || appName(base) || '', sub = [s.media_series_title || s.media_artist, s.media_season ? 'Season ' + s.media_season : '', s.media_album_name, appName(base) && s.media_title ? appName(base) : ''].filter(Boolean).join(' · ');
   const art = screenHasArt && s.entity_picture ? el('span', {className: 'npart'}) : s.entity_picture ? el('img', {className: 'npart', src: s.entity_picture, alt: ''}) : el('div', {className: 'npart none', textContent: '🎬'});
