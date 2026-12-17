@@ -64,9 +64,12 @@ async function climatePage(page) {
     svg('stop', {offset: 1, 'stop-color': color, 'stop-opacity': 0}, glow);
     svg('circle', {cx: x, cy: y, r: 150, fill: `url(#glow-${x}-${y})`, 'pointer-events': 'none'}, root);
     const g = svg('g', {class: 'temp'}, root);
-    svg('rect', {x: x - 68, y: y - 36, width: 136, height: 72, rx: 18, stroke: color}, g);
-    svg('text', {x, y: y + 4, class: 'v'}, g).textContent = round(value) + '°';
-    svg('text', {x, y: y + 26, class: 'n'}, g).textContent = name;
+    const humId = r[4] || id.replace(/_current_temperature$/, '_current_humidity').replace(/_temperature$/, '_humidity'), hum = +S(humId).state;       // the room's own humidity sensor: named in Setup, else the matching sensor of the same device
+    const withHum = S(humId).state != null && !isNaN(hum) && humId !== id;
+    svg('rect', {x: x - 68, y: y - (withHum ? 50 : 36), width: 136, height: withHum ? 100 : 72, rx: 18, stroke: color}, g);
+    svg('text', {x, y: y + (withHum ? -10 : 4), class: 'v'}, g).textContent = round(value) + '°';
+    svg('text', {x, y: y + (withHum ? 14 : 26), class: 'n'}, g).textContent = name;
+    if (withHum) svg('text', {x, y: y + 38, class: 'h'}, g).textContent = '💧 ' + round(hum) + '%';
     g.onclick = () => { only = only === r ? null : r; drawChart(); };
   }
   drawChart();
@@ -85,6 +88,12 @@ const ART = {};
 let mediaPick = (() => { try { return localStorage.getItem('house3d.mediaPick') || 'Living Room TV'; } catch { return 'Living Room TV'; } })();      // the device last used stays picked, even after a restart
 const pickMedia = name => { mediaPick = name; try { localStorage.setItem('house3d.mediaPick', name); } catch {} };
 
+// what a device looks like, drawn small, for when its screen is dark: a TV on its stand, or a streaming box (m.type: 'tv' or 'streamer'; guessed from the name when not set)
+const deviceType = m => m.type || (/shield|stream|cast|roku|apple|fire|box/i.test(m.name) ? 'streamer' : 'tv');
+function deviceArt(m) {
+  if (deviceType(m) === 'streamer') return '<svg class="devart" viewBox="0 0 160 90"><defs><linearGradient id="sbx" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4150"/><stop offset="1" stop-color="#15181f"/></linearGradient></defs><rect x="22" y="34" width="116" height="26" rx="6" fill="url(#sbx)" stroke="#5a6478" stroke-width="1.5"/><rect x="30" y="44" width="30" height="3" rx="1.5" fill="#76b900"/><circle cx="124" cy="47" r="3" fill="#2a3040" stroke="#5a6478"/><ellipse cx="80" cy="68" rx="52" ry="4" fill="#0006"/></svg>';
+  return '<svg class="devart" viewBox="0 0 160 90"><defs><linearGradient id="tvs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b212c"/><stop offset=".55" stop-color="#0b0e14"/><stop offset="1" stop-color="#171c26"/></linearGradient></defs><rect x="14" y="8" width="132" height="64" rx="4" fill="#07090d" stroke="#5a6478" stroke-width="2"/><rect x="18" y="12" width="124" height="56" rx="2" fill="url(#tvs)"/><path d="M18 12h46l-30 56H18z" fill="#fff" opacity=".04"/><rect x="72" y="72" width="16" height="8" fill="#3a4150"/><rect x="48" y="80" width="64" height="4" rx="2" fill="#4a5366"/></svg>';
+}
 function screenArt(m) {
   const id = player(m), s = S(id), on = isOn(id);
   const src = playingSource(id), p = src === id ? s : {...s, ...S(src)}, picture = on && !m.zones && p.entity_picture;
@@ -93,7 +102,8 @@ function screenArt(m) {
   if (picture) art.style.backgroundImage = `url(${JSON.stringify(picture)})`;
   art.style.setProperty('--c', on ? appLook(playing || '')[2] : '#232936');
   if (m.zones) art.innerHTML = `<div class="lcd"><b>${on ? clean(String(s.source || 'On').split(' ···')[0]) : 'STANDBY'}</b><span>${on ? clean(String(s.sound_mode || '').split(' ···')[0]) + ' · VOL ' + round((s.volume_level ?? 0.3) * 100) : ''}</span></div><i class="knob3"></i>`;
-  else art.innerHTML = `<div><b>${on ? clean(playing || 'On') : s.state === 'unavailable' ? 'Not responding' : 'Off'}</b><span>${on ? pretty(s.state) : ART[m.name] || '📺'}</span></div>`;
+  else if (on) art.innerHTML = `<div><b>${clean(playing || 'On')}</b><span>${pretty(s.state)}</span></div>`;
+  else art.innerHTML = `${deviceArt(m)}<small class="offnote">${s.state === 'unavailable' ? 'Not responding' : 'Off'}</small>`;       // off: a drawing of the device itself, not a blank screen
   return art;
 }
 
@@ -124,18 +134,20 @@ function mediaPage(page) {
     }
     const apps = el('div', {className: 'apps'});
     const list = s.source_list || [];
-    const fill = () => apps.replaceChildren(...list.filter(v => v.toLowerCase().includes(find.toLowerCase())).slice(0, 60).map(v => {
+    const launch = list.length ? [] : (CONFIG.mediaApps?.[m.name] || []);          // no input list: the apps set up in Setup > Media are opened by their package name
+    const entries = list.length ? list.map(v => [v, v]) : launch.map(([name, pkg]) => [name, pkg]);
+    const fill = () => apps.replaceChildren(...entries.filter(([v]) => v.toLowerCase().includes(find.toLowerCase())).slice(0, 60).map(([v, run]) => {
       const name = v.split(' ···')[0], [, icon, color] = appLook(name);
-      const b = el('button', {className: v === s.source ? 'sel' : '', title: name, onclick: () => { put(id, {source: v, state: 'on'}); draw(); }},
+      const b = el('button', {className: list.length && v === s.source ? 'sel' : '', title: name, onclick: () => { put(id, list.length ? {source: run, state: 'on'} : {play_app: run, state: 'on'}); draw(); }},
         el('i', {textContent: icon}), el('span', {textContent: name}));
       b.style.setProperty('--c', color);
       return b;
     }));
     fill();
-    const search = el('input', {placeholder: `Search ${list.length} inputs and apps`, value: find});
+    const search = el('input', {placeholder: `Search ${entries.length} inputs and apps`, value: find});
     search.oninput = () => { find = search.value; fill(); };
-    const right = box('applist', el('h3', {textContent: 'Inputs and Apps'}), list.length > 12 ? search : null,
-      list.length ? apps : el('p', {textContent: 'This device does not offer a list. Use the remote.'}));
+    const right = box('applist', el('h3', {textContent: 'Inputs and Apps'}), entries.length > 12 ? search : null,
+      entries.length ? apps : el('p', {textContent: 'This device does not offer a list. Use the remote, or add apps for it in Setup > Media.'}));
     page.replaceChildren(el('div', {className: 'mediapage'}, strip, el('div', {className: 'mediamain'}, left, middle, right)));
   };
   draw();

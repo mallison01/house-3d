@@ -127,8 +127,9 @@ const REMOTE_CODES = {androidtv_remote: {up: 'DPAD_UP', down: 'DPAD_DOWN', left:
     guide: 'GUIDE', info: 'INFO', settings: 'SETTINGS', tv: 'TV', search: 'SEARCH', captions: 'CAPTIONS', del: 'DEL', enter: 'ENTER'},
   vizio: {up: 'UP', down: 'DOWN', left: 'LEFT', right: 'RIGHT', ok: 'OK', back: 'BACK', home: 'SMARTCAST', menu: 'MENU'}};
 const KEY_NAMES = {Up: 'up', Down: 'down', Left: 'left', Right: 'right', Select: 'ok', Back: 'back', Home: 'home', Menu: 'menu', Previous: 'prev', Rewind: 'rew', 'Play / Pause': 'playpause', 'Fast Forward': 'ff', Next: 'next'};
+const tagKey = (b, what) => { b.dataset.k = KEY_NAMES[what] || what; return b; };         // the key's name rides on the button so the stylesheet can color it
 function remoteKey(id, sent) {
-  return (text, what, cls = '') => button(text, () => {
+  return (text, what, cls = '') => tagKey(button(text, () => {
     const code = KEY_NAMES[what] || what;
     if (typeof HA === 'undefined' || !HA) return void (sent.textContent = 'Would send: ' + what);
     const r = snap.remotes?.[id], mapped = r && REMOTE_CODES[r.platform]?.[code];
@@ -138,7 +139,7 @@ function remoteKey(id, sent) {
     else if (mapped) haCall('remote', 'send_command', {command: mapped}, {entity_id: r.remote});
     else return void (sent.textContent = `${what} is not available for this device.`);
     sent.textContent = 'Sent: ' + what;
-  }, false, cls);
+  }, false, cls), what);
 }
 // What is playing, the way Home Assistant's own media dialog shows it: the picture, the title, who or what it is from, and a bar that moves
 // What is really playing: the player itself, else a player of the same device that knows (the Emby or Plex player beside an Android TV box), the way Home Assistant's media card shows it

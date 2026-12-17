@@ -722,6 +722,7 @@ async function houseView(page, devices, roomId, go) {
       svg('circle', {cx: mx, cy: my, r: ghost ? r * (d.tapSize || 1.5) : r}, g);
       markIcon(g, mx, my, deviceIcon(d, devices), r, undefined, on);
       }
+      if (d.kind === 'climate') { const ce = d.entities.find(e => e.startsWith('climate.')), t = ce && S(ce).current_temperature; if (t != null) svg('text', {x: mx, y: my + r + r * 0.95, class: 'readtag', style: `font-size:${(r * 0.95).toFixed(1)}px`}, g).textContent = round(t) + '°'; }       // the temperature it reads, under its button, on the plan and in 3D alike
       if (alerting(d) && !ghost) svg('text', {x: mx, y: my + r + 15, class: 'alerttag'}, g).textContent = ({motion: 'Motion', door: 'Open', leak: 'Leak'}[d.kind] || 'Active') + ' · ' + nameOf(d);       // says what it is
       parityNote('simple', parityDevice(d, index, devices));
       pressable(g, e => deviceCard(d, e.clientX, e.clientY), quickToggle(d, devices));

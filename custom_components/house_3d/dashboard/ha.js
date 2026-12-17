@@ -205,6 +205,7 @@ function haServiceFor(id, p) {
     case 'media_player':
       if (p.volume_level != null) return ['media_player', 'volume_set', {volume_level: p.volume_level}, target];
       if (p.is_volume_muted != null) return ['media_player', 'volume_mute', {is_volume_muted: p.is_volume_muted}, target];
+      if (p.play_app) return ['media_player', 'play_media', {media_content_type: 'app', media_content_id: p.play_app}, target];       // open an app by its package name (Android TV and Google TV boxes)
       if (p.source) return ['media_player', 'select_source', {source: p.source}, target];
       if (p.sound_mode) return ['media_player', 'select_sound_mode', {sound_mode: p.sound_mode}, target];
       return ['media_player', p.state === 'off' ? 'turn_off' : 'turn_on', {}, target];

@@ -376,6 +376,7 @@ function v3Items(st, THREE, devices, wrap) {
           const on = lit ? deviceLight(lit).on() : members(d).flatMap(p => p.entities).some(e => S(e).state === 'on' && /^(light|fan|switch)\./.test(e));
           fillIcon(dot, deviceIcon(d, devices), '•', on);
           dot.classList.toggle('on', on); dot.classList.toggle('alert', !!alerting(d)); dot.classList.toggle('ghost', !!ghost);
+          if (d.kind === 'climate') { const ce = d.entities.find(e => e.startsWith('climate.')), t = ce && S(ce).current_temperature; if (t != null) dot.dataset.read = round(t) + '°'; else delete dot.dataset.read; }
         });
       }
       if (!extra) parityNote('v3', parityDevice(d, index, devices, bare(d) && fanBlades));
