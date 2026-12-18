@@ -4,7 +4,7 @@
 .sheethead { display: flex; justify-content: space-between; align-items: center; }
 .sheet h3 { margin: 0 0 8px; font-size: 22px; }
 .sheet img.full, .sheet video.full { width: 100%; border-radius: 10px; }
-.sheet video.full { aspect-ratio: 16 / 9; background: #000; object-fit: contain; }
+.sheet video.full { aspect-ratio: 16 / 9; max-height: 75vh; background: #000; object-fit: contain; }
 .sheet video[hidden], .sheet img[hidden] { display: none; }
 button.big { min-height: 40px; font-size: 14px; border-radius: 12px; }
 button.warn { background: #b4531a; border-color: #ffc08a; }
@@ -102,7 +102,7 @@ nav i { font-style: normal; font-size: 18px; }
 .chores .run { border-color: #4dabf7; background: #14314d; }
 .chores .done { border-color: #3fae6b; background: #17402a; }
 .chores .bad { border-color: #ff8787; background: #5a1d1d; }
-.cam img { width: 100%; height: 150px; object-fit: cover; border-radius: 8px; display: block; cursor: pointer; }
+.cam img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; display: block; cursor: pointer; }
 .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
 #side .grid, #sidebody > .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: auto; }
 #side .grid button { min-height: 36px; }

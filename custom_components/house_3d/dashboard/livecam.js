@@ -108,6 +108,7 @@ function liveCamera(camId, name) {
   const still = el('img', {src: camUrl(camId), 'data-cam': camId, className: 'full', alt: name});
   const video = el('video', {className: 'full'});
   video.muted = true; video.autoplay = true; video.playsInline = true; video.hidden = true;
+  video.onresize = () => { if (video.videoWidth && video.videoHeight) video.style.aspectRatio = video.videoWidth + ' / ' + video.videoHeight; };       // the window takes the camera's own shape, so a taller picture is not letterboxed
   const holder = el('div', {className: 'livecam'}, still, video);
   const stillsNote = HA ? 'Still picture, refreshed every 10 seconds.' : `Still picture from ${snap.taken}.`;
   const note = el('p', {textContent: stillsNote});
