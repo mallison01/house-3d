@@ -39,6 +39,70 @@ function webrtcSession(camId, video) {
   return {started, stop};
 }
 
+// ---- the preferred way: go2rtc's own low-delay stream (fragmented mp4 over a websocket), relayed by Home Assistant (video.py) ----
+// It rides the same secure connection as the page, so it needs no WebRTC path between the screen and the server and works on any device that has Media Source.
+let videoNames = null;
+const signed = async path => (await haWS({type: 'auth/sign_path', path, expires: 300})).path;
+async function videoStreams() {                                  // the stream names go2rtc knows; asked once a minute at most
+  if (videoNames && Date.now() - videoNames.at < 60000) return videoNames.list;
+  const res = await fetch(await signed('/api/house_3d/video/api/streams'));
+  if (!res.ok) throw new Error('No video server');
+  videoNames = {at: Date.now(), list: await res.json()};
+  return videoNames.list;
+}
+const streamKey = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+function mseSession(camId, video) {
+  const MS = window.ManagedMediaSource || window.MediaSource;
+  let ws, ms, sb, closed = false, queue = [];
+  const stop = () => { closed = true; try { ws?.close(); } catch {} try { video.removeAttribute('src'); video.load(); } catch {} };
+  const started = (async () => {
+    if (!MS) throw new Error('This screen cannot play live video this way');
+    const names = await videoStreams();
+    const key = streamKey(CONFIG.cameraStreams?.[camId] || camId), name = names.find(n => streamKey(n) === key) || names.find(n => streamKey(n) === streamKey(camId));
+    if (!name) throw new Error('The video server has no stream for this camera');
+    const path = await signed('/api/house_3d/video/api/ws?src=' + encodeURIComponent(name));
+    ms = new MS();
+    if (window.ManagedMediaSource) video.disableRemotePlayback = true;
+    video.src = URL.createObjectURL(ms);
+    await new Promise(r => ms.addEventListener('sourceopen', r, {once: true}));
+    ws = new WebSocket(location.origin.replace(/^http/, 'ws') + path);
+    ws.binaryType = 'arraybuffer';
+    const pump = () => {
+      if (closed || !sb || sb.updating || !queue.length) return;
+      try { sb.appendBuffer(queue.shift()); } catch { try { const b = video.buffered; if (b.length) sb.remove(0, Math.max(0, b.end(b.length - 1) - 4)); } catch {} }
+    };
+    await new Promise((resolve, reject) => {
+      ws.onopen = () => {
+        const codecs = ['avc1.640029', 'avc1.64002A', 'avc1.640033', 'hvc1.1.6.L153.B0', 'hev1.1.6.L153.B0', 'mp4a.40.2', 'mp4a.40.5', 'flac', 'opus'].filter(c => MS.isTypeSupported(`video/mp4; codecs="${c}"`));
+        ws.send(JSON.stringify({type: 'mse', value: codecs.join(',')}));
+      };
+      ws.onerror = () => reject(new Error('The video connection failed'));
+      ws.onclose = () => { if (!closed) reject(new Error('The video connection closed')); };
+      ws.onmessage = ev => {
+        if (typeof ev.data === 'string') {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === 'mse') {
+            sb = ms.addSourceBuffer(msg.value); sb.mode = 'segments';
+            sb.addEventListener('updateend', () => {
+              const b = video.buffered;
+              if (b.length) {                                     // stay at the live edge, and keep the buffer small
+                const end = b.end(b.length - 1);
+                if (end - video.currentTime > 2.5) video.currentTime = end - 0.4;
+                if (end - b.start(0) > 20 && !sb.updating) try { sb.remove(0, end - 10); } catch {}
+              }
+              pump();
+            });
+          } else if (msg.type === 'error') reject(new Error(msg.value || 'The camera would not start a stream'));
+        } else { queue.push(ev.data); pump(); }
+      };
+      video.addEventListener('playing', resolve, {once: true});
+      video.play().catch(() => {});
+      const nudge = setInterval(() => { if (closed) return clearInterval(nudge); if (video.paused) video.play().catch(() => {}); }, 1000);
+    });
+  })();
+  return {started, stop};
+}
+
 // the nodes for a camera's popup: the picture (live when it can be), a note, and a button to switch between live and stills
 function liveCamera(camId, name) {
   const still = el('img', {src: camUrl(camId), 'data-cam': camId, className: 'full', alt: name});
@@ -62,15 +126,20 @@ function liveCamera(camId, name) {
   const goLive = () => {
     if (!HA) return;
     mode = 'live'; note.textContent = 'Starting live video…'; if (toggle) toggle.textContent = 'Back to Stills';
-    if (typeof RTCPeerConnection === 'undefined') return toStream();
-    const mine = session = webrtcSession(camId, video);
-    const timer = setTimeout(() => mine.stop() || (session === mine && fail()), 10000);
-    const fail = () => { if (session !== mine) return; session = null; mine.stop(); toStream(); };
-    mine.started.then(() => {
-      clearTimeout(timer);
-      if (session !== mine) return;
-      delete still.dataset.cam; still.hidden = true; video.hidden = false; note.textContent = 'Live video.';
-    }, () => { clearTimeout(timer); fail(); });
+    const methods = [['relay', mseSession, 'Live video (relayed through Home Assistant).'], ['webrtc', typeof RTCPeerConnection === 'undefined' ? null : webrtcSession, 'Live video (WebRTC).']];
+    const attempt = n => {                                    // each way in turn; the first to show a picture wins
+      while (n < methods.length && !methods[n][1]) n++;
+      if (n >= methods.length) return toStream();
+      const [, make, text] = methods[n], mine = session = make(camId, video);
+      const fail = () => { clearTimeout(timer); if (session !== mine) return; session = null; mine.stop(); attempt(n + 1); };
+      const timer = setTimeout(fail, n === 0 ? 8000 : 10000);
+      mine.started.then(() => {
+        clearTimeout(timer);
+        if (session !== mine) return;
+        delete still.dataset.cam; still.hidden = true; video.hidden = false; note.textContent = text;
+      }, fail);
+    };
+    attempt(0);
   };
   const toggle = HA ? button('Back to Stills', () => mode === 'still' ? goLive() : toStills()) : null;
   // end the stream when the popup is closed (the holder leaves the page)

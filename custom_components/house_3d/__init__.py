@@ -19,7 +19,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.helpers.storage import Store
 
-from . import backup, pictures
+from . import backup, pictures, video
 from .device_builder import build_devices
 from .const import (EVENT_ACK, MEDIA_DIR, MEDIA_MAX_BYTES, MEDIA_TYPES, STATIC_MEDIA, DOMAIN, EVENT_ALERT, FILE_NAMES, PANEL_URL, ADMIN_PANEL_URL, STATIC_APP, STATIC_PANEL, STORE_KEY, STORE_VERSION)
 
@@ -47,6 +47,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     media = Path(hass.config.path(MEDIA_DIR))
     await hass.async_add_executor_job(lambda: media.mkdir(exist_ok=True))
     pictures.async_register(hass)                                  # the owner's own pictures win over the bundled ones
+    video.async_register(hass)                                     # live camera video relayed from go2rtc
     await hass.http.async_register_static_paths(
         [
             StaticPathConfig(STATIC_APP, str(app), cache_headers=False),

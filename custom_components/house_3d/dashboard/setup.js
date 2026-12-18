@@ -25,6 +25,7 @@ function setupSections(redraw) {
     field('Keep Motion Buttons Shown For', el('div', {className: 'srow'}, textBox(c.motionHoldSec, v => setConfig('motionHoldSec', Math.max(0, Math.round(+v) || 0)), 'number'), el('span', {textContent: 'seconds after the sensor last fired'})), 'A motion, door or leak button that appears on the map stays this long, so a sensor that flips on and off does not make it blink.'),
     field('Map Pictures Address', textBox(c.mapTiles, v => setConfig('mapTiles', v.trim() || DEFAULTS.mapTiles)), 'Where the Map page gets its street pictures. Use {z}, {x} and {y} for the zoom, column and row.'),
     field('Weather', entityField(['weather'], c.weatherEntity, v => setConfig('weatherEntity', v))),
+    field('Video Server Address', textBox(c.videoServer || '', v => setConfig('videoServer', v.trim())), 'Where go2rtc runs, as Home Assistant itself sees it, for example http://127.0.0.1:1984 (the go2rtc add-on). Live video is relayed through Home Assistant from it, so it works on any screen and from outside the house. Empty = that local address.'),
     field('Weather Dashboard', textBox(c.weatherDashboard, v => setConfig('weatherDashboard', v.trim())), 'The address name of your Home Assistant weather dashboard (for example weather-1). Its sensors feed the weather graphs. Empty = none.'),
     field('Smoker Dashboard', textBox(c.smokerDashboard, v => setConfig('smokerDashboard', v.trim())), 'Same for the smoker dashboard. Empty = none.'),
     field('Rain Sensor', entityField(['sensor'], c.rainSensor, v => setConfig('rainSensor', v))),
