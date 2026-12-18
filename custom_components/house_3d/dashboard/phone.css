@@ -72,3 +72,9 @@ body.phone .wxstats { grid-template-columns: repeat(2, 1fr); }
 body.phone .camcard { flex: none !important; }
 body.phone .calhead { flex-wrap: wrap; gap: 6px; }
 body.phone .calhead h3 { min-width: 0; flex: 1; }
+
+/* Map and 3D House fill the screen above the bottom bar instead of a fixed strip */
+body.phone .map { height: calc(100dvh - 96px); min-height: 360px; }
+body.phone .v3d { height: calc(100dvh - 96px); min-height: 360px; }
+body.phone .v3d .v3bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; right: 10px; }       /* the room buttons are one row you slide sideways, not four rows over the picture */
+body.phone .v3d .v3bar > * { flex: none; }
