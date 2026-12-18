@@ -72,17 +72,23 @@ async function view3dPage(page, devices = [], redrawSetter = null) {
 }
 
 // where the camera looks from: a saved view per room, else the whole house from above and in front
+// A view is framed for a wide screen. On a narrow one (a phone held upright) the same distance cuts off the sides, so the camera backs away in step with how much narrower the screen is.
+function v3Narrow(st, spot, designAspect) {
+  const k = Math.min(3, Math.max(1, (designAspect || CONFIG.view3d.designAspect || 1.7) / (st.camera.aspect || 1)));
+  if (k > 1) spot.pos = spot.target.clone().add(spot.pos.clone().sub(spot.target).multiplyScalar(k));
+  return spot;
+}
 function v3Spot(st, THREE, id) {
   const saved = CONFIG.view3d.views?.[id];
-  if (saved) return {pos: new THREE.Vector3(...saved.pos), target: new THREE.Vector3(...saved.target), roof: saved.roof};
+  if (saved) return v3Narrow(st, {pos: new THREE.Vector3(...saved.pos), target: new THREE.Vector3(...saved.target), roof: saved.roof}, saved.aspect);
   const rects = id === 'common' ? CONFIG.commonRects : CONFIG.rooms.find(r => r.id === id)?.rects;           // a room with no saved view is framed from its rectangles on the plan
   if (rects?.length) {
     const k = CONFIG.view3d.feetPerPlanUnit, x0 = Math.min(...rects.map(q => q[0])) * k, y0 = Math.min(...rects.map(q => q[1])) * k, x1 = Math.max(...rects.map(q => q[2])) * k, y1 = Math.max(...rects.map(q => q[3])) * k;
     const cx = (x0 + x1) / 2, cz = (y0 + y1) / 2, dist = Math.max((x1 - x0) / 1.2, (y1 - y0) / 0.85) * 1.5 + 8, tilt = 68 * Math.PI / 180;
-    return {pos: new THREE.Vector3(cx, 1 + dist * Math.sin(tilt), cz + dist * Math.cos(tilt)), target: new THREE.Vector3(cx, 1, cz), roof: false};
+    return v3Narrow(st, {pos: new THREE.Vector3(cx, 1 + dist * Math.sin(tilt), cz + dist * Math.cos(tilt)), target: new THREE.Vector3(cx, 1, cz), roof: false});
   }
   const c = st.box.getCenter(new THREE.Vector3()), s = st.box.getSize(new THREE.Vector3()), reach = Math.max(s.x, s.z);
-  return {pos: c.clone().add(new THREE.Vector3(0, reach * 0.5, reach * 0.62)), target: c, roof: true};
+  return v3Narrow(st, {pos: c.clone().add(new THREE.Vector3(0, reach * 0.5, reach * 0.62)), target: c, roof: true});
 }
 function v3Go(st, THREE, id, glide = true) {
   st.walk?.stop();
@@ -161,7 +167,7 @@ function v3Bar(bar, st, THREE) {
       const name = prompt(v3Words('saveViewAsk'), spots[0][1]);
       const hit = spots.find(s => s[1].toLowerCase() === (name || '').trim().toLowerCase());
       if (!hit) return;
-      setConfigIn('view3d', 'views', {...(CONFIG.view3d.views || {}), [hit[0]]: {pos: st.camera.position.toArray().map(n => +n.toFixed(2)), target: st.controls.target.toArray().map(n => +n.toFixed(2)), roof: st.roof ? st.roof.visible : true}});
+      setConfigIn('view3d', 'views', {...(CONFIG.view3d.views || {}), [hit[0]]: {pos: st.camera.position.toArray().map(n => +n.toFixed(2)), target: st.controls.target.toArray().map(n => +n.toFixed(2)), roof: st.roof ? st.roof.visible : true, aspect: +st.camera.aspect.toFixed(2)}});
     })] : []),
   ];
   bar.replaceChildren(el('div', {className: 'v3rooms'}, ...chips), el('div', {className: 'v3tools'}, ...tools, button(v3Words('simpleView'), () => goPage('house'))));
@@ -496,6 +502,7 @@ function view3dEditor(redraw) {
     field('Back Out to the Primary View', choice([[false, 'Off'], [true, 'On']], cfg().returnToPrimary !== false, v => set('returnToPrimary', v)), 'When you pan, zoom or turn the map, it returns to the primary view after the delay below.'),
     num('Back Out After', 'returnDelaySec', 1, 600, 'Seconds the map stays put after the last touch before it returns to the primary view.'),
     num('Camera Glide Time', 'glideMs', 0, 5000, 'Milliseconds the camera takes to move to a room.'),
+    num('Wide Screen Shape for Views', 'designAspect', 1, 3, 'Width divided by height of the screen the views were set up on (a wide screen is about 1.7). On a narrower screen, such as a phone held upright, the camera backs away so the sides are not cut off. Views saved from now on remember their own screen shape.'),
     num('Plan Units to Feet', 'feetPerPlanUnit', 0.001, 1, 'Feet per pixel of the plan picture (1 divided by pixels per foot; 20.7 pixels per foot is 0.0483).'),
     el('h4', {textContent: 'Saved Room Views'}),
     ...(views.length ? views.map(id => el('div', {className: 'sitem'}, el('span', {className: 'grow', textContent: id ? (CONFIG.rooms.find(r => r.id === id)?.name || id) : cfg().words.wholeHouse}),

@@ -58,10 +58,10 @@ body.phone .rings .ring-gauge svg { width: 76px; }
 body.phone .daterange { justify-content: flex-start; }
 
 /* popups */
-body.phone .pop { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: 100%; max-height: 82vh; border-radius: 18px 18px 0 0; }
-body.phone .back, body.phone .back.wide { align-items: flex-end; }
-body.phone .back .sheet, body.phone .back.wide .sheet { width: 100%; max-width: 100%; max-height: 92vh; border-radius: 18px 18px 0 0; padding: 14px 12px; }
-body.phone .back.pin .sheet { width: 100%; }
+body.phone .pop { left: 0 !important; right: 0; top: 0 !important; bottom: 0; margin: auto; width: calc(100% - 24px); height: fit-content; max-height: calc(100dvh - 120px); border-radius: 18px; }       /* in the middle of the screen, clear of the bar at the bottom */
+body.phone .back, body.phone .back.wide { align-items: center; padding-bottom: 70px; }
+body.phone .back .sheet, body.phone .back.wide .sheet { width: calc(100% - 24px); max-width: 100%; max-height: calc(100dvh - 120px); border-radius: 18px; padding: 14px 12px; }
+body.phone .back.pin .sheet { width: calc(100% - 24px); }
 body.phone .graphs { grid-template-columns: 1fr; }
 body.phone .facts2, body.phone .records { grid-template-columns: 1fr 1fr; }
 body.phone .banner { flex-wrap: wrap; }
@@ -78,3 +78,9 @@ body.phone .map { height: calc(100dvh - 96px); min-height: 360px; }
 body.phone .v3d { height: calc(100dvh - 96px); min-height: 360px; }
 body.phone .v3d .v3bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; right: 10px; }       /* the room buttons are one row you slide sideways, not four rows over the picture */
 body.phone .v3d .v3bar > * { flex: none; }
+
+/* the bar at the bottom never hides the end of a page: a spacer as tall as the bar (and the home line on an iPhone) closes every page */
+body.phone::after { content: ''; display: block; flex: none; order: 99; height: calc(78px + env(safe-area-inset-bottom)); }
+body.phone nav { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+/* the people panel on the Map: its height came from a parent that has no height on the phone, so the tabs were cut off */
+body.phone .mappage > .people { max-height: calc(100dvh - 150px); width: min(272px, calc(100vw - 130px)); }
