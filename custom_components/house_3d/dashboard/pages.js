@@ -83,6 +83,36 @@ async function climatePage(page) {
 const APPS = [[/youtube/i, '▶️', '#e0312f'], [/netflix/i, '🎬', '#b20710'], [/plex/i, '🍿', '#cc8a00'], [/prime|amazon/i, '📦', '#1593d6'], [/disney/i, '✨', '#1b3f9c'],
   [/hulu/i, '📗', '#12a05c'], [/spotify|music|pandora|tidal/i, '🎵', '#17913f'], [/game|xbox|play|steam/i, '🎮', '#6a3fc4'], [/hdmi|video|comp|av/i, '🔌', '#39506f'],
   [/^tv$|antenna|live|channel/i, '📺', '#2f6f8f'], [/dvd|bd|blu/i, '💿', '#5a5f70'], [/phono|cd|tuner|fm|am|radio/i, '📻', '#8a5a2b'], [/strm|net|bluetooth|usb/i, '📡', '#2b6a8a']];
+// app logos, drawn small as pictures (the box gives only a name and a package): known services get their mark, anything else a colored letter tile
+const appLogo = (inner, bg) => `<svg class="applogo" viewBox="0 0 48 48"><rect width="48" height="48" rx="11" fill="${bg}"/>${inner}</svg>`;
+const APP_LOGOS = [
+  [/youtube.?music/i, () => appLogo('<circle cx="24" cy="24" r="14" fill="none" stroke="#fff" stroke-width="2.5"/><path d="M20 16l13 8-13 8z" fill="#fff"/>', '#c4302b')],
+  [/youtube/i, () => appLogo('<rect x="6" y="12" width="36" height="24" rx="7" fill="#ff0000"/><path d="M20 17l12 7-12 7z" fill="#fff"/>', '#fff')],
+  [/emby/i, () => appLogo('<path d="M12 8l16 16-16 16 6 0 16-16-16-16z" fill="#52b54b"/><path d="M22 14l10 10-10 10-4-4 6-6-6-6z" fill="#7fd878" opacity=".9"/>', '#1d2024')],
+  [/netflix/i, () => appLogo('<path d="M15 9h5l8 19V9h5v30h-5l-8-19v19h-5z" fill="#e50914"/>', '#0b0b0b')],
+  [/plex/i, () => appLogo('<path d="M15 8h9l9 16-9 16h-9l9-16z" fill="#e5a00d"/>', '#1f2326')],
+  [/kodi/i, () => appLogo('<path d="M24 5l8 8v10l-8 8-8-8V13z" fill="#17b2e7"/><path d="M33 24l7 7-7 7-8-8z M15 24l-7 7 7 7 8-8z" fill="#0f84ab"/><path d="M24 31l5 5-5 6-5-6z" fill="#17b2e7"/>', '#1a1d22')],
+  [/spotify/i, () => appLogo('<circle cx="24" cy="24" r="16" fill="#1ed760"/><path d="M15 20c6-2 13-1.5 18 1.5M16 26c5-1.5 11-1 15 1.5M17 31.5c4-1 8-.7 12 1.2" fill="none" stroke="#0b0b0b" stroke-width="3" stroke-linecap="round"/>', '#121212')],
+  [/prime|amazon/i, () => appLogo('<text x="24" y="25" text-anchor="middle" font-size="15" font-weight="800" fill="#fff" font-family="sans-serif">prime</text><path d="M12 32c8 5 17 5 24 0" fill="none" stroke="#00a8e1" stroke-width="3" stroke-linecap="round"/>', '#0f171e')],
+  [/disney/i, () => appLogo('<text x="24" y="30" text-anchor="middle" font-size="17" font-weight="800" fill="#fff" font-family="serif">D+</text>', '#113ccf')],
+  [/hulu/i, () => appLogo('<text x="24" y="30" text-anchor="middle" font-size="16" font-weight="800" fill="#1ce783" font-family="sans-serif">hulu</text>', '#0b0c0f')],
+  [/paramount/i, () => appLogo('<path d="M6 36L24 10l18 26z" fill="#0064ff"/><circle cx="24" cy="14" r="2.5" fill="#fff"/>', '#0b1a33')],
+  [/^max$|hbo/i, () => appLogo('<text x="24" y="30" text-anchor="middle" font-size="16" font-weight="800" fill="#fff" font-family="sans-serif">max</text>', '#002be7')],
+  [/sling/i, () => appLogo('<text x="24" y="31" text-anchor="middle" font-size="20" font-weight="800" fill="#3aa0ff" font-family="sans-serif">S</text>', '#0b1020')],
+  [/steam/i, () => appLogo('<circle cx="24" cy="24" r="14" fill="#c7d5e0"/><circle cx="29" cy="20" r="4.5" fill="#171a21"/><circle cx="20" cy="29" r="3" fill="#171a21"/>', '#171a21')],
+  [/unifi|protect/i, () => appLogo('<circle cx="24" cy="24" r="12" fill="none" stroke="#2bb3ff" stroke-width="3"/><circle cx="24" cy="24" r="4" fill="#2bb3ff"/>', '#0b1722')],
+  [/download/i, () => appLogo('<path d="M24 9v20m-9-8l9 9 9-9M12 38h24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>', '#2f7d32')],
+  [/speed/i, () => appLogo('<path d="M10 32a14 14 0 1128 0" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path d="M24 32l7-11" stroke="#ffb020" stroke-width="3.5" stroke-linecap="round"/>', '#2b3a55')],
+  [/play games|games/i, () => appLogo('<rect x="9" y="17" width="30" height="16" rx="8" fill="#fff"/><path d="M17 21v8m-4-4h8" stroke="#2a8f4a" stroke-width="2.5"/><circle cx="30" cy="23" r="1.8" fill="#2a8f4a"/><circle cx="34" cy="27" r="1.8" fill="#2a8f4a"/>', '#2a8f4a')],
+  [/movies|google tv|videos/i, () => appLogo('<rect x="8" y="12" width="32" height="24" rx="4" fill="none" stroke="#fff" stroke-width="3"/><path d="M21 18l9 6-9 6z" fill="#fff"/>', '#c4302b')],
+  [/imdb/i, () => appLogo('<text x="24" y="29" text-anchor="middle" font-size="14" font-weight="900" fill="#000" font-family="sans-serif">IMDb</text>', '#f5c518')]];
+const LETTER_COLORS = ['#2f6f8f', '#7a4fb0', '#b0653a', '#3a8a5a', '#a83a5a', '#4a62b8', '#8a7a2a'];
+const appIconHtml = name => {
+  const hit = APP_LOGOS.find(([t]) => t.test(name));
+  if (hit) return hit[1]();
+  const hue = LETTER_COLORS[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % LETTER_COLORS.length];
+  return appLogo(`<text x="24" y="32" text-anchor="middle" font-size="24" font-weight="700" fill="#fff" font-family="sans-serif">${clean(name.trim()[0] || '?').toUpperCase()}</text>`, hue);
+};
 const appLook = name => APPS.find(([test]) => test.test(name)) || [null, '▫️', '#3a4254'];
 const ART = {};
 let mediaPick = (() => { try { return localStorage.getItem('house3d.mediaPick') || 'Living Room TV'; } catch { return 'Living Room TV'; } })();      // the device last used stays picked, even after a restart
@@ -139,7 +169,7 @@ function mediaPage(page) {
     const fill = () => apps.replaceChildren(...entries.filter(([v]) => v.toLowerCase().includes(find.toLowerCase())).slice(0, 60).map(([v, run]) => {
       const name = v.split(' ···')[0], [, icon, color] = appLook(name);
       const b = el('button', {className: list.length && v === s.source ? 'sel' : '', title: name, onclick: () => { if (!list.length && m.adb) { adbRun(m.adb, adbLaunchCommand(run)); sent.textContent = 'Opening ' + name; } else put(id, list.length ? {source: run, state: 'on'} : {play_app: run, state: 'on'}); draw(); }},
-        el('i', {textContent: icon}), el('span', {textContent: name}));
+        list.length ? el('i', {textContent: icon}) : el('i', {className: 'logo', innerHTML: appIconHtml(name)}), el('span', {textContent: name}));
       b.style.setProperty('--c', color);
       return b;
     }));
