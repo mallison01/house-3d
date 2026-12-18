@@ -74,7 +74,7 @@ async function view3dPage(page, devices = [], redrawSetter = null) {
 // where the camera looks from: a saved view per room, else the whole house from above and in front
 // A view is framed for a wide screen. On a narrow one (a phone held upright) the same distance cuts off the sides, so the camera backs away in step with how much narrower the screen is.
 function v3Narrow(st, spot, designAspect) {
-  const k = Math.min(3, Math.max(1, (designAspect || CONFIG.view3d.designAspect || 1.7) / (st.camera.aspect || 1)));
+  const k = Math.min(3, Math.max(1, (designAspect || CONFIG.view3d.designAspect || 1.2) / (st.camera.aspect || 1)));
   if (k > 1) spot.pos = spot.target.clone().add(spot.pos.clone().sub(spot.target).multiplyScalar(k));
   return spot;
 }
@@ -502,7 +502,7 @@ function view3dEditor(redraw) {
     field('Back Out to the Primary View', choice([[false, 'Off'], [true, 'On']], cfg().returnToPrimary !== false, v => set('returnToPrimary', v)), 'When you pan, zoom or turn the map, it returns to the primary view after the delay below.'),
     num('Back Out After', 'returnDelaySec', 1, 600, 'Seconds the map stays put after the last touch before it returns to the primary view.'),
     num('Camera Glide Time', 'glideMs', 0, 5000, 'Milliseconds the camera takes to move to a room.'),
-    num('Wide Screen Shape for Views', 'designAspect', 1, 3, 'Width divided by height of the screen the views were set up on (a wide screen is about 1.7). On a narrower screen, such as a phone held upright, the camera backs away so the sides are not cut off. Views saved from now on remember their own screen shape.'),
+    num('Wide Screen Shape for Views', 'designAspect', 1, 3, 'Width divided by height of the screen the views were set up on (the default 1.2 backs the camera away about 2.4 times on an upright phone; a higher number backs it away more). On a narrower screen, such as a phone held upright, the camera backs away so the sides are not cut off. Views saved from now on remember their own screen shape.'),
     num('Plan Units to Feet', 'feetPerPlanUnit', 0.001, 1, 'Feet per pixel of the plan picture (1 divided by pixels per foot; 20.7 pixels per foot is 0.0483).'),
     el('h4', {textContent: 'Saved Room Views'}),
     ...(views.length ? views.map(id => el('div', {className: 'sitem'}, el('span', {className: 'grow', textContent: id ? (CONFIG.rooms.find(r => r.id === id)?.name || id) : cfg().words.wholeHouse}),

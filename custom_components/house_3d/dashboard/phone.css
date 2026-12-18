@@ -83,4 +83,16 @@ body.phone .v3d .v3bar > * { flex: none; }
 body.phone::after { content: ''; display: block; flex: none; order: 99; height: calc(78px + env(safe-area-inset-bottom)); }
 body.phone nav { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
 /* the people panel on the Map: its height came from a parent that has no height on the phone, so the tabs were cut off */
-body.phone .mappage > .people { max-height: calc(100dvh - 150px); width: min(272px, calc(100vw - 130px)); }
+
+/* the Map on a phone, the way Home Assistant's own map does it: the map fills the screen, a few small buttons at the edge, and the list is a sheet at the bottom you pull up */
+body.phone .mapbuttons { right: 8px; top: 8px; align-items: flex-end; }
+body.phone .mapbuttons button { min-height: 40px; min-width: 40px; padding: 0 12px; font-size: 18px; }
+body.phone .mapbuttons button.mapmore { display: block; }
+body.phone .mapbuttons > button:nth-child(n+4) { display: none; font-size: 15px; }
+body.phone .mapbuttons.open > button:nth-child(n+4) { display: block; }
+body.phone .mappage > .people { position: fixed; left: 8px; right: 8px; top: auto; bottom: calc(72px + env(safe-area-inset-bottom)); width: auto; max-height: 56px; z-index: 12; padding: 8px 10px 10px; border-radius: 18px 18px 14px 14px; }
+body.phone .mappage > .people .maplist { display: none; }
+body.phone .mappage > .people.open { max-height: min(52dvh, 460px); }
+body.phone .mappage > .people.open .maplist { display: flex; }
+body.phone .mappage > .people > .maphandle { display: block; position: relative; width: 44px; min-height: 5px; height: 5px; margin: 0 auto 10px; padding: 0; border: 0; border-radius: 3px; background: #6b6f78; flex: none; }
+body.phone .mappage > .people > .maphandle::before { content: ''; position: absolute; inset: -14px -30px; }

@@ -21,6 +21,8 @@ const miles = (a, b) => {
 function mapPage(page) {
   const view = el('div', {className: 'map'}), tiles = el('div'), over = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), marks = el('div');
   const list = el('div', {className: 'panel people'});
+  const handle = el('button', {className: 'maphandle', title: 'Show or hide the list', onclick: () => list.classList.toggle('open')});       // on a phone the list is a sheet at the bottom: pull it up or down
+  const sheetOpen = () => { if (picked) list.classList.add('open'); };
   const known = watchedPeople().filter(p => p.lat != null);
   const home = (snap.zones || []).find(z => z.home);
   const isTracker = p => (snap.trackers || []).includes(p);
@@ -168,17 +170,18 @@ function mapPage(page) {
         ...(acts.length > 6 && list.dataset.more !== p.id ? [button('Show More', () => { list.dataset.more = p.id; people(); })] : [])));
   };
   const people = () => {
-    if (picked && (tab === 'people' || tab === 'devices')) { const pool = tab === 'people' ? known : snap.trackers || []; list.replaceChildren(detail(picked, Math.max(0, pool.indexOf(picked)) + (tab === 'devices' ? 2 : 0))); return; }
+    if (picked && (tab === 'people' || tab === 'devices')) { const pool = tab === 'people' ? known : snap.trackers || []; sheetOpen(); list.replaceChildren(handle, detail(picked, Math.max(0, pool.indexOf(picked)) + (tab === 'devices' ? 2 : 0))); return; }
     const tabs = el('div', {className: 'maptabs'}, ...[['people', 'People'], ['devices', 'Devices'], ['zones', 'Zones']].map(([id, name]) => button(name, () => { tab = id; picked = null; people(); draw(); }, tab === id)));
     let items;
     if (tab === 'people') items = [...known.map((p, i) => entry(p, i, `${whereText(p)}${p.since ? ' · ' + ago(p.since) : ''}`, () => fly(p))), ...watchedPeople().filter(p => p.lat == null).map(p => entry(p, 0, `${whereText(p)}${p.since ? ' · ' + ago(p.since) : ''}`, null))];
     else if (tab === 'devices') items = (snap.trackers || []).map((p, i) => entry(p, i + 2, `${whereText(p)}${p.since ? ' · ' + ago(p.since) : ''}`, p.lat != null ? () => fly(p) : null));
     else items = (snap.zones || []).map((z, i) => { const b = el('button', {className: 'mapitem'}, el('span', {className: 'mapavatar zoneav'}, iconEl(z.icon || (z.home ? 'mdi:home' : 'mdi:map-marker'))), el('span', {}, el('b', {textContent: z.name}), el('small', {textContent: z.radius ? Math.round(z.radius * 3.281) + ' ft radius' : ''}))); b.onclick = () => flyZone(z); return b; });
-    list.replaceChildren(tabs, el('div', {className: 'maplist'}, ...(items.length ? items : [el('p', {textContent: tab === 'devices' ? 'No trackers report a position.' : 'Nothing here.'})])));
+    list.replaceChildren(handle, tabs, el('div', {className: 'maplist'}, ...(items.length ? items : [el('p', {textContent: tab === 'devices' ? 'No trackers report a position.' : 'Nothing here.'})])));
   };
 
   view.append(tiles, over, marks,
-    el('div', {className: 'mapbuttons'}, button('+', () => zoomBy(1)), button('−', () => zoomBy(-1)), button('Everyone', fitAll),
+    el('div', {className: 'mapbuttons'}, button('+', () => zoomBy(1)), button('−', () => zoomBy(-1)),
+      button('⋯', e => e.currentTarget.parentNode.classList.toggle('open'), false, 'mapmore'), button('Everyone', fitAll),
       button('Home', () => { const h = home || (snap.zones || []).find(z => /^home$/i.test(z.name)); if (h) { picked = null; center = {lat: h.lat, lon: h.lon}; zoom = 17; draw(); people(); } else fitAll(); }),
       button("Today's Path", e => { trails = !trails; e.target.classList.toggle('on', trails); draw(); }, trails),
       button('Light Map', e => { dark = !dark; e.target.classList.toggle('on', !dark); draw(); })),
