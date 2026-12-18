@@ -96,3 +96,5 @@ body.phone .mappage > .people.open { max-height: min(52dvh, 460px); }
 body.phone .mappage > .people.open .maplist { display: flex; }
 body.phone .mappage > .people > .maphandle { display: block; position: relative; width: 44px; min-height: 5px; height: 5px; margin: 0 auto 10px; padding: 0; border: 0; border-radius: 3px; background: #6b6f78; flex: none; }
 body.phone .mappage > .people > .maphandle::before { content: ''; position: absolute; inset: -14px -30px; }
+body.phone .mappage > .people.open.detail { max-height: min(36dvh, 300px); }
+body.phone .mappage > .people > .maphandle, body.phone .maptabs { touch-action: none; }

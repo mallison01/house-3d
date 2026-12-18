@@ -21,8 +21,20 @@ const miles = (a, b) => {
 function mapPage(page) {
   const view = el('div', {className: 'map'}), tiles = el('div'), over = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), marks = el('div');
   const list = el('div', {className: 'panel people'});
-  const handle = el('button', {className: 'maphandle', title: 'Show or hide the list', onclick: () => list.classList.toggle('open')});       // on a phone the list is a sheet at the bottom: pull it up or down
-  const sheetOpen = () => { if (picked) list.classList.add('open'); };
+  // on a phone the list is a sheet at the bottom: tap its handle, or swipe up and down on the handle and the tabs
+  const phoneSheet = () => getComputedStyle(list).position === 'fixed';
+  const setOpen = on => { list.classList.toggle('open', on); if (!on) list.classList.remove('detail'); if (picked) draw(); };       // the picked one is kept in the middle of what the sheet leaves free
+  const handle = el('button', {className: 'maphandle', title: 'Show or hide the list', onclick: () => setOpen(!list.classList.contains('open'))});
+  const sheetOpen = () => { if (picked) list.classList.add('open', 'detail'); };           // a picked one opens a short sheet, so the map and the one on it stay in view
+  let swipeFrom = null, swiped = false;
+  list.addEventListener('pointerdown', e => { if (phoneSheet() && e.clientY - list.getBoundingClientRect().top < 72) { swipeFrom = e.clientY; swiped = false; } });
+  list.addEventListener('pointerup', e => {
+    if (swipeFrom == null) return;
+    const dy = e.clientY - swipeFrom; swipeFrom = null;
+    if (Math.abs(dy) > 28) { swiped = true; setTimeout(() => { swiped = false; }, 50); setOpen(dy < 0); }
+  });
+  list.addEventListener('pointercancel', () => { swipeFrom = null; });
+  list.addEventListener('click', e => { if (swiped) { e.stopPropagation(); e.preventDefault(); } }, true);
   const known = watchedPeople().filter(p => p.lat != null);
   const home = (snap.zones || []).find(z => z.home);
   const isTracker = p => (snap.trackers || []).includes(p);
@@ -34,16 +46,17 @@ function mapPage(page) {
     if (!w) return;
     const z = Math.round(zoom), scale = 2 ** (zoom - z), size = 256 * scale;
     const cx = worldX(center.lon, zoom), cy = worldY(center.lat, zoom);
-    const at = p => [worldX(p.lon, zoom) - cx + w / 2, worldY(p.lat, zoom) - cy + h / 2];
+    const covered = phoneSheet() ? Math.max(0, view.getBoundingClientRect().bottom - list.getBoundingClientRect().top) : 0, hc = (h - covered) / 2;       // on a phone the sheet hides the bottom of the map: the middle is the middle of what is left
+    const at = p => [worldX(p.lon, zoom) - cx + w / 2, worldY(p.lat, zoom) - cy + hc];
     const imgs = [];
-    const x0 = Math.floor((cx - w / 2) / size), y0 = Math.floor((cy - h / 2) / size);
-    for (let x = x0; x * size < cx + w / 2; x++) for (let y = y0; y * size < cy + h / 2; y++) {
+    const x0 = Math.floor((cx - w / 2) / size), y0 = Math.floor((cy - hc) / size);
+    for (let x = x0; x * size < cx + w / 2; x++) for (let y = y0; y * size < cy + h; y++) {
       if (y < 0 || y >= 2 ** z) continue;
       const src = (CONFIG.mapTiles || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png').replace('{z}', z).replace('{x}', ((x % 2 ** z) + 2 ** z) % 2 ** z).replace('{y}', y);
       // OpenStreetMap refuses pictures that arrive without saying which site asks; Home Assistant's pages send none, so each tile says so itself
       const img = tiles.querySelector(`[data-src="${src}"]`) || el('img', {src, alt: '', draggable: false, referrerPolicy: 'origin'});
       img.dataset.src = src;
-      Object.assign(img.style, {left: x * size - cx + w / 2 + 'px', top: y * size - cy + h / 2 + 'px', width: size + 0.5 + 'px', height: size + 0.5 + 'px'});
+      Object.assign(img.style, {left: x * size - cx + w / 2 + 'px', top: y * size - cy + hc + 'px', width: size + 0.5 + 'px', height: size + 0.5 + 'px'});
       imgs.push(img);
     }
     tiles.replaceChildren(...imgs);
@@ -95,7 +108,7 @@ function mapPage(page) {
   };
   const fly = p => {
     tab = isTracker(p) ? 'devices' : 'people';
-    picked = p; center = {lat: p.lat, lon: p.lon}; zoom = Math.max(zoom, 16.5); draw(); people();
+    picked = p; center = {lat: p.lat, lon: p.lon}; zoom = Math.max(zoom, 16.5); people(); draw();
     if (!histOf.has(p.id) && typeof haWS === 'function') {            // the last day of the picked one: where it has been (the path) and when it came and went (the activity list)
       histOf.set(p.id, []);
       Promise.resolve().then(() => haWS({type: 'history/history_during_period', start_time: new Date(Date.now() - 24 * 36e5).toISOString(), entity_ids: [p.id], minimal_response: false, no_attributes: false, significant_changes_only: false}))
@@ -176,6 +189,7 @@ function mapPage(page) {
     if (tab === 'people') items = [...known.map((p, i) => entry(p, i, `${whereText(p)}${p.since ? ' · ' + ago(p.since) : ''}`, () => fly(p))), ...watchedPeople().filter(p => p.lat == null).map(p => entry(p, 0, `${whereText(p)}${p.since ? ' · ' + ago(p.since) : ''}`, null))];
     else if (tab === 'devices') items = (snap.trackers || []).map((p, i) => entry(p, i + 2, `${whereText(p)}${p.since ? ' · ' + ago(p.since) : ''}`, p.lat != null ? () => fly(p) : null));
     else items = (snap.zones || []).map((z, i) => { const b = el('button', {className: 'mapitem'}, el('span', {className: 'mapavatar zoneav'}, iconEl(z.icon || (z.home ? 'mdi:home' : 'mdi:map-marker'))), el('span', {}, el('b', {textContent: z.name}), el('small', {textContent: z.radius ? Math.round(z.radius * 3.281) + ' ft radius' : ''}))); b.onclick = () => flyZone(z); return b; });
+    list.classList.remove('detail');
     list.replaceChildren(handle, tabs, el('div', {className: 'maplist'}, ...(items.length ? items : [el('p', {textContent: tab === 'devices' ? 'No trackers report a position.' : 'Nothing here.'})])));
   };
 
