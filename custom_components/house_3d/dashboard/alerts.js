@@ -70,7 +70,7 @@ function events(rule, here) {
     if (!hit) continue;
     if (!(rule.screens || []).includes(here)) continue;
     const eid = `${key}|${nowMs()}`;
-    house3dAlert({id: eid, title: fill(rule.name, id), message: fill(rule.message, id).replace(/\{from\}/g, pretty(before)), severity: rule.severity, where: rule.where, camera: rule.camera, autoCloseSec: rule.autoCloseSec});
+    house3dAlert({id: eid, title: fill(rule.name, id), message: fill(rule.message, id).replace(/\{from\}/g, pretty(before)), severity: rule.severity, where: rule.where, camera: rule.camera, autoCloseSec: rule.autoCloseSec, live: rule.live});
     setTimeout(() => clearAlert(eid), (rule.showSec || 300) * 1000);
   }
 }
@@ -118,9 +118,9 @@ function beep(sev) {
   } catch {}
 }
 // anything can raise or clear an alert; this is also what the real house_3d.alert service calls
-function house3dAlert({id, title, message = '', severity = 'info', where = ['banner', 'popup'], camera = '', autoCloseSec = 0}) {
+function house3dAlert({id, title, message = '', severity = 'info', where = ['banner', 'popup'], camera = '', autoCloseSec = 0, live = true}) {
   const key = 'manual|' + id;
-  const a = {key, manual: true, rule: {where, camera, autoCloseSec}, entity: '', title, message, severity, since: nowMs()};
+  const a = {key, manual: true, rule: {where, camera, autoCloseSec, live}, entity: '', title, message, severity, since: nowMs()};
   if (active.has(key)) { Object.assign(active.get(key), {title, message, severity}); draw(); } else raise(a);
 }
 const clearAlert = id => { const k = 'manual|' + id, a = active.get(k); if (a) { active.delete(k); logAlert(a, 'cleared'); draw(); } };
@@ -134,7 +134,8 @@ function snooze(a, minutes) { alertStore.d.snooze[a.key] = nowMs() + minutes * 6
 // ---------------- what you see ----------------
 function alertPopup(a) {
   const camera = a.rule?.camera ? a.rule.camera.replace(/^camera\./, '') : '';
-  const picture = camera ? [el('img', {src: camUrl(camera), 'data-cam': camera, className: 'full', alt: a.title, onclick: () => cameraView({id: camera, name: a.title, entities: [a.rule.camera]})}),
+  const picture = camera && a.rule.live !== false ? liveCamera(camera, a.title)       // live video starts at once; the Watch Live / Back to Stills button is inside
+    : camera ? [el('img', {src: camUrl(camera), 'data-cam': camera, className: 'full', alt: a.title, onclick: () => cameraView({id: camera, name: a.title, entities: [a.rule.camera]})}),
     el('small', {textContent: 'Tap the picture to watch the camera live.'})] : [];
   const box = sheet(a.title, el('p', {className: 'alertmsg', textContent: a.message}),
     row(button('Acknowledge', () => { acknowledge(a); box.remove(); }, true, 'big'), button('Snooze 15 Min', () => { snooze(a, 15); box.remove(); })), ...picture);
@@ -178,7 +179,7 @@ function connectAlertSources() {
   conn.subscribeEvents(e => {
     const d = e.data;
     if (d.clear) clearAlert(d.id);
-    else house3dAlert({id: d.id, title: d.title, message: d.message, severity: d.severity, where: d.where, camera: d.camera, autoCloseSec: d.auto_close_sec});
+    else house3dAlert({id: d.id, title: d.title, message: d.message, severity: d.severity, where: d.where, camera: d.camera, autoCloseSec: d.auto_close_sec, live: d.live});
   }, 'house_3d_alert');
   if (CONFIG.alerts.shareAcks) {
     haWS({type: 'house_3d/ack_get'}).then(applyShared).catch(() => {});
@@ -237,8 +238,8 @@ function alertsSection(redraw) {
       field('Show As', el('div', {className: 'schoice'}, ...[['banner', 'Banner'], ['popup', 'Pop-Up'], ['sound', 'Sound']].map(([k, n]) => button(n, () => patch(i, {where: toggle(r.where, k)}, true), (r.where || []).includes(k))))),
       field('On These Screens', el('div', {className: 'schoice'}, ...SCREENS.map(([k, n]) => button(n, () => patch(i, {screens: toggle(r.screens, k)}, true), (r.screens || []).includes(k))))),
       field('Repeat After (Minutes)', textBox(r.repeatMin || 0, v => patch(i, {repeatMin: Math.max(0, +v || 0)}), 'number'), 'An acknowledged alert comes back after this long if it is still active (0 = never).'),
-      ...((r.where || []).includes('popup') ? [field('Pop-Up Camera', entityField(['camera'], r.camera || '', v => patch(i, {camera: v}, true))), field('Close the Pop-Up After (Seconds)', textBox(r.autoCloseSec || 0, v => patch(i, {autoCloseSec: Math.max(0, +v || 0)}), 'number'))] : []),
-      button('Preview This Alert', () => { house3dAlert({id: 'preview-' + r.id, title: fill(r.name, (r.entities || [])[0] || ''), message: fill(r.message, (r.entities || [])[0] || ''), severity: r.severity, where: r.where, camera: r.camera, autoCloseSec: r.autoCloseSec}); }));
+      ...((r.where || []).includes('popup') ? [field('Pop-Up Camera', entityField(['camera'], r.camera || '', v => patch(i, {camera: v}, true))), field('Start Live Video in the Pop-Up', el('div', {className: 'schoice'}, ...[[true, 'Live'], [false, 'Still Picture']].map(([k, n]) => button(n, () => patch(i, {live: k}, true), (r.live !== false) === k)))), field('Close the Pop-Up After (Seconds)', textBox(r.autoCloseSec || 0, v => patch(i, {autoCloseSec: Math.max(0, +v || 0)}), 'number'))] : []),
+      button('Preview This Alert', () => { house3dAlert({id: 'preview-' + r.id, title: fill(r.name, (r.entities || [])[0] || ''), message: fill(r.message, (r.entities || [])[0] || ''), severity: r.severity, where: r.where, camera: r.camera, autoCloseSec: r.autoCloseSec, live: r.live}); }));
     return el('div', {className: 'rule'}, head, more);
   });
   return [...lines, ...(rules.length ? [] : [el('small', {textContent: 'No rules yet.'})]),
