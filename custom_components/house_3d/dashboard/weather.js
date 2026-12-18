@@ -305,9 +305,9 @@ function weatherPage(page) {
     el('button', {onclick: open('sun')}, el('span', {textContent: 'UV Index'}), el('b', {textContent: `${uv} · ${uvWord(uv)}`})));
 
   // the front yard, big enough to see without opening it
-  const picture = el('img', {src: camUrl('front_yard'), 'data-cam': 'front_yard', alt: ''});     // 16:9, shown whole; Home Assistant's own picture, refreshed every 10 seconds
+  const [live] = liveCamera('front_yard', 'Front Yard');         // plays by itself (relayed live video); a still picture refreshed every 10 seconds until it starts or where video is not possible
   const camera = el('button', {className: 'camcard', onclick: () => sheet('Front Yard', ...liveCamera('front_yard', 'Front Yard'))},
-    picture, el('span', {textContent: 'Front Yard'}));
+    live, el('span', {textContent: 'Front Yard'}));         // tap it for the big window
 
   const radar = walkCards(snap.weatherDash || {}, [], c => c.type === 'iframe')[0];
   const right = el('div', {className: 'wcol'});
