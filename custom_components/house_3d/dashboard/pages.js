@@ -64,7 +64,7 @@ async function climatePage(page) {
     svg('stop', {offset: 1, 'stop-color': color, 'stop-opacity': 0}, glow);
     svg('circle', {cx: x, cy: y, r: 150, fill: `url(#glow-${x}-${y})`, 'pointer-events': 'none'}, root);
     const g = svg('g', {class: 'temp'}, root);
-    const humId = r[4] || id.replace(/_current_temperature$/, '_current_humidity').replace(/_temperature$/, '_humidity'), hum = +S(humId).state;       // the room's own humidity sensor: named in Setup, else the matching sensor of the same device
+    const humId = r[4] || id.replace(/_current_temperature$/, '_current_humidity').replace(/_air_temperature$/, '_humidity').replace(/_temperature$/, '_humidity'), hum = +S(humId).state;       // the room's own humidity sensor: named in Setup, else the matching sensor of the same device
     const withHum = S(humId).state != null && !isNaN(hum) && humId !== id;
     svg('rect', {x: x - 68, y: y - (withHum ? 50 : 36), width: 136, height: withHum ? 100 : 72, rx: 18, stroke: color}, g);
     svg('text', {x, y: y + (withHum ? -10 : 4), class: 'v'}, g).textContent = round(value) + '°';
