@@ -50,7 +50,7 @@ async function videoStreams() {                                  // the stream n
   videoNames = {at: Date.now(), list: await res.json()};
   return videoNames.list;
 }
-const streamKey = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+const streamKey = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '').replace(/(rtsp|camera)$/, '');          // case, underscores and a trailing rtsp/camera do not matter
 function mseSession(camId, video) {
   const MS = window.ManagedMediaSource || window.MediaSource;
   let ws, ms, sb, closed = false, queue = [];
